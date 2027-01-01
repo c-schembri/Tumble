@@ -34,7 +34,8 @@ Array<Body> add_crates(World &world)
   Array<Body> crates;
   for (i32 i = 0; i < 100; i++) {
     const Vec3 position{f32(i % 10) * 3 - 15, 4, f32(i) * 0.3f - 15};
-    crates.push_back(world.create_body({.position = position, .user_data = i}, Shape::box({0.4f, 0.4f, 0.4f})));
+    crates.push_back(
+      world.create_body({.position = position, .shape = Shape::box({0.4f, 0.4f, 0.4f}), .user_data = i}));
   }
   return crates;
 }
@@ -59,10 +60,10 @@ int main()
   }
 
   World server({.threads = 0});
-  server.create_static(*hills);
+  server.create_static({.shape = *hills});
   const Array<Body> crates = add_crates(server);
   World client;
-  client.create_static(*hills);
+  client.create_static({.shape = *hills});
   Array<Body> client_crates = add_crates(client);
 
   Array<CharacterState> players;

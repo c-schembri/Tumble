@@ -92,41 +92,15 @@ World &World::operator=(World &&) noexcept = default;
 
 Body World::create_body(const BodyOptions &options)
 {
-  return impl_->body_handle(impl_->create_body(options));
+  return impl_->body_handle(impl_->create_body(options, options.type));
 }
 
-Body World::create_body(const BodyOptions &options, const ColliderOptions &collider)
+Body World::create_static(const BodyOptions &options)
 {
-  const i32 body = impl_->create_body(options);
-  impl_->add_collider(body, collider);
-  return impl_->body_handle(body);
+  return impl_->body_handle(impl_->create_body(options, BodyType::static_body));
 }
 
-Body World::create_body(const BodyOptions &options, std::initializer_list<ColliderOptions> colliders)
-{
-  const i32 body = impl_->create_body(options);
-  for (const ColliderOptions &collider : colliders) {
-    impl_->add_collider(body, collider);
-  }
-  // Every collider moved the centre of mass, but the options give the velocity of the final one.
-  if (options.type != BodyType::static_body) {
-    BodyRecord &record = impl_->bodies[body];
-    record.linear_velocity = options.linear_velocity;
-    record.stop_locked_axes();
-  }
-  return impl_->body_handle(body);
-}
-
-Body World::create_static(const ColliderOptions &collider, const Transform &pose)
-{
-  BodyOptions options;
-  options.type = BodyType::static_body;
-  options.position = pose.position;
-  options.rotation = pose.rotation;
-  return create_body(options, collider);
-}
-
-Joint World::create_joint(const FixedJointOptions &options)
+Joint World::create_fixed_joint(const FixedJointOptions &options)
 {
   JointRecord joint;
   joint.type = JointType::fixed;
@@ -135,7 +109,7 @@ Joint World::create_joint(const FixedJointOptions &options)
   return impl_->joint_handle(impl_->create_joint(joint, options.a, options.b, options.anchor, options.anchor, axis));
 }
 
-Joint World::create_joint(const BallJointOptions &options)
+Joint World::create_ball_joint(const BallJointOptions &options)
 {
   JointRecord joint;
   joint.type = JointType::ball;
@@ -146,7 +120,7 @@ Joint World::create_joint(const BallJointOptions &options)
     impl_->create_joint(joint, options.a, options.b, options.anchor, options.anchor, options.axis));
 }
 
-Joint World::create_joint(const HingeJointOptions &options)
+Joint World::create_hinge(const HingeJointOptions &options)
 {
   JointRecord joint;
   joint.type = JointType::hinge;
@@ -158,7 +132,7 @@ Joint World::create_joint(const HingeJointOptions &options)
     impl_->create_joint(joint, options.a, options.b, options.anchor, options.anchor, options.axis));
 }
 
-Joint World::create_joint(const SliderJointOptions &options)
+Joint World::create_slider(const SliderJointOptions &options)
 {
   JointRecord joint;
   joint.type = JointType::slider;
@@ -170,7 +144,7 @@ Joint World::create_joint(const SliderJointOptions &options)
     impl_->create_joint(joint, options.a, options.b, options.anchor, options.anchor, options.axis));
 }
 
-Joint World::create_joint(const DistanceJointOptions &options)
+Joint World::create_distance_joint(const DistanceJointOptions &options)
 {
   JointRecord joint;
   joint.type = JointType::distance;

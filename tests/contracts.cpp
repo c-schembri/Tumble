@@ -42,7 +42,7 @@ struct Misuse {
 static void use_destroyed_body()
 {
   World world;
-  Body body = world.create_body({}, Shape::sphere(1));
+  Body body = world.create_body({.shape = Shape::sphere(1)});
   body.destroy();
   body.position();
 }
@@ -50,7 +50,7 @@ static void use_destroyed_body()
 static void use_destroyed_collider()
 {
   World world;
-  Body body = world.create_body({}, Shape::sphere(1));
+  Body body = world.create_body({.shape = Shape::sphere(1)});
   const Collider collider = body.colliders()[0];
   body.destroy();
   collider.shape();
@@ -60,23 +60,23 @@ static void join_body_of_another_world()
 {
   World world;
   World other;
-  const Body a = world.create_body({}, Shape::sphere(1));
-  const Body b = other.create_body({}, Shape::sphere(1));
-  world.create_joint(BallJointOptions{.a = a, .b = b});
+  const Body a = world.create_body({.shape = Shape::sphere(1)});
+  const Body b = other.create_body({.shape = Shape::sphere(1)});
+  world.create_ball_joint({.a = a, .b = b});
 }
 
 static void join_body_to_itself()
 {
   World world;
-  const Body body = world.create_body({}, Shape::sphere(1));
-  world.create_joint(BallJointOptions{.a = body, .b = body});
+  const Body body = world.create_body({.shape = Shape::sphere(1)});
+  world.create_ball_joint({.a = body, .b = body});
 }
 
 static void change_world_during_step()
 {
   World world({.threads = 1});
-  world.create_static(Shape::box({1, 1, 1}));
-  const Body ball = world.create_body({.position = {0, 1, 0}}, Shape::sphere(0.5f));
+  world.create_static({.shape = Shape::box({1, 1, 1})});
+  const Body ball = world.create_body({.position = {0, 1, 0}, .shape = Shape::sphere(0.5f)});
   world.set_pair_filter([ball](const Collider &, const Collider &) {
     Body body = ball;
     body.destroy();
@@ -137,12 +137,12 @@ static void use_every_kind_of_memory()
   const Shape cylinder = Shape::cylinder(0.5f, 0.5f);
 
   World world;
-  world.create_static(mesh);
-  world.create_static(*field.scaled({1, 2, 1}), {{20, 0, 0}, {}});
-  world.create_static(*mesh.scaled({1, 2, 1}), {{40, 0, 0}, {}});
-  const Body a = world.create_body({.position = {0, 0.5f, 0}}, cylinder);
-  const Body b = world.create_body({.position = {20, 0.5f, 0}}, *cylinder.scaled({1, 2, 1}));
-  world.create_joint(BallJointOptions{.a = a, .b = b});
+  world.create_static({.shape = mesh});
+  world.create_static({.position = {20, 0, 0}, .shape = *field.scaled({1, 2, 1})});
+  world.create_static({.position = {40, 0, 0}, .shape = *mesh.scaled({1, 2, 1})});
+  const Body a = world.create_body({.position = {0, 0.5f, 0}, .shape = cylinder});
+  const Body b = world.create_body({.position = {20, 0.5f, 0}, .shape = *cylinder.scaled({1, 2, 1})});
+  world.create_ball_joint({.a = a, .b = b});
   world.set_pair_filter([a](const Collider &, const Collider &) {
     return a.is_valid();
   });
@@ -179,7 +179,7 @@ static constexpr Misuse misuses[] = {
   {"negative_mass",
     [] {
       World world;
-      world.create_body({}, Shape::sphere(1)).set_mass(-1);
+      world.create_body({.shape = Shape::sphere(1)}).set_mass(-1);
     }},
   {"contact_of_surface",
     [] {

@@ -6,7 +6,7 @@ TEST_CASE("Contacts report their beginning, their impact and their end once")
 {
   World world({.sleeping = false});
   add_ground(world);
-  Body ball = world.create_body({.position = {0, 2, 0}}, Shape::sphere(0.5f));
+  Body ball = world.create_body({.position = {0, 2, 0}, .shape = Shape::sphere(0.5f)});
   std::size_t began_count = 0;
   std::size_t ended_count = 0;
   std::size_t hit_count = 0;
@@ -48,7 +48,8 @@ TEST_CASE("Near misses report no contact")
 {
   World world({.gravity = {}});
   add_ground(world);
-  const Body ball = world.create_body({.position = {-5, 0.51f, 0}, .linear_velocity = {5, 0, 0}}, Shape::sphere(0.5f));
+  const Body ball = world.create_body(
+    {.position = {-5, 0.51f, 0}, .shape = Shape::sphere(0.5f), .linear_velocity = {5, 0, 0}});
   for (i32 i = 0; i < 90; i++) {
     world.step(time_step);
     CHECK(world.events().contacts_began.empty());
@@ -61,8 +62,10 @@ TEST_CASE("A bounce within one step still reports its contact")
   World world({.gravity = {}});
   add_ground(world);
   world.create_body(
-    {.position = {20, 3, 0}, .linear_velocity = {0, -20, 0}},
-    {Shape::sphere(0.5f), Material{.restitution = 1}});
+    {.position = {20, 3, 0},
+      .shape = Shape::sphere(0.5f),
+      .material = {.restitution = 1},
+      .linear_velocity = {0, -20, 0}});
   std::size_t began_count = 0;
   for (i32 i = 0; i < 30; i++) {
     world.step(time_step);
@@ -75,7 +78,7 @@ TEST_CASE("Destroying a touching body reports the end of its contact")
 {
   World world;
   add_ground(world);
-  Body ball = world.create_body({.position = {0, 0.5f, 0}}, Shape::sphere(0.5f));
+  Body ball = world.create_body({.position = {0, 0.5f, 0}, .shape = Shape::sphere(0.5f)});
   simulate(world, 0.2f);
   ball.destroy();
   CHECK_FALSE(ball.is_valid());
@@ -86,8 +89,9 @@ TEST_CASE("Destroying a touching body reports the end of its contact")
 TEST_CASE("Triggers report what enters and leaves without touching it")
 {
   World world({.gravity = {}});
-  const Body zone = world.create_static(ColliderOptions(Shape::box({1, 1, 1})).as_trigger());
-  const Body ball = world.create_body({.position = {-4, 0, 0}, .linear_velocity = {5, 0, 0}}, Shape::sphere(0.25f));
+  const Body zone = world.create_static({.shape = Shape::box({1, 1, 1}), .trigger = true});
+  const Body ball = world.create_body(
+    {.position = {-4, 0, 0}, .shape = Shape::sphere(0.25f), .linear_velocity = {5, 0, 0}});
   std::size_t entered_count = 0;
   std::size_t exited_count = 0;
   for (i32 i = 0; i < 120; i++) {
@@ -107,11 +111,9 @@ TEST_CASE("Triggers report what enters and leaves without touching it")
 TEST_CASE("Collision filters decide what collides, also when they change")
 {
   World world;
-  world.create_static({Shape::box({10, 1, 10}), Material{}, CollisionFilter{.category = 2}}, {{0, -1, 0}, {}});
-  const Body filtered = world.create_body(
-    {.position = {0, 1, 0}},
-    {Shape::sphere(0.5f), Material{}, CollisionFilter{.mask = 1}});
-  const Body resting = world.create_body({.position = {3, 1, 0}}, Shape::sphere(0.5f));
+  world.create_static({.position = {0, -1, 0}, .shape = Shape::box({10, 1, 10}), .filter = {.category = 2}});
+  const Body filtered = world.create_body({.position = {0, 1, 0}, .shape = Shape::sphere(0.5f), .filter = {.mask = 1}});
+  const Body resting = world.create_body({.position = {3, 1, 0}, .shape = Shape::sphere(0.5f)});
   simulate(world, 1);
   CHECK(filtered.position().y < 0);
   CHECK(resting.position().y == near(0.5, 0.02));
@@ -129,7 +131,7 @@ TEST_CASE("A pair filter can reject any pair")
     return !a.body().user_data() && !b.body().user_data();
   });
   i32 tag = 0;
-  const Body ghost = world.create_body({.position = {0, 1, 0}, .user_data = &tag}, Shape::sphere(0.5f));
+  const Body ghost = world.create_body({.position = {0, 1, 0}, .shape = Shape::sphere(0.5f), .user_data = &tag});
   simulate(world, 1);
   CHECK(ghost.position().y < 0);
 }
@@ -138,10 +140,9 @@ TEST_CASE("Moved bodies are reported until they sleep")
 {
   World world;
   add_ground(world);
-  Body box = world.create_body({.position = {0, 0.6f, 0}}, Shape::box({0.5f, 0.5f, 0.5f}));
+  Body box = world.create_body({.position = {0, 0.6f, 0}, .shape = Shape::box({0.5f, 0.5f, 0.5f})});
   const Body lift = world.create_body(
-    {.type = BodyType::kinematic_body, .position = {9, 5, 0}, .linear_velocity = {0, 1, 0}},
-    Shape::sphere(1));
+    {.type = BodyType::kinematic_body, .position = {9, 5, 0}, .shape = Shape::sphere(1), .linear_velocity = {0, 1, 0}});
   i32 fell_asleep_count = 0;
   for (i32 i = 0; i < 180; i++) {
     const bool was_awake = box.is_awake();

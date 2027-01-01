@@ -113,7 +113,7 @@ Shape flat_mesh(i32 cells, f32 size)
 
 Body add_ground(World &world, const Material &material)
 {
-  return world.create_static({Shape::box({100, 1, 100}), material}, {{0, -1, 0}, {}});
+  return world.create_static({.position = {0, -1, 0}, .shape = Shape::box({100, 1, 100}), .material = material});
 }
 
 void simulate(World &world, f32 seconds)

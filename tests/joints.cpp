@@ -10,8 +10,8 @@ static f32 gap_of(const Joint &joint)
 TEST_CASE("A pendulum swings with the right period and keeps its length")
 {
   World world({.sleeping = false});
-  const Body ball = world.create_body({.position = {0.2f, 0, 0}}, Shape::sphere(0.05f));
-  const Joint joint = world.create_joint(BallJointOptions{.a = ball, .anchor = {0, 1.98997f, 0}});
+  const Body ball = world.create_body({.position = {0.2f, 0, 0}, .shape = Shape::sphere(0.05f)});
+  const Joint joint = world.create_ball_joint({.a = ball, .anchor = {0, 1.98997f, 0}});
   Array<i32> crossings;
   f32 previous_x = ball.position().x;
   f32 worst_gap = 0;
@@ -40,8 +40,8 @@ TEST_CASE("A pendulum swings with the right period and keeps its length")
 TEST_CASE("Hinges count full turns and obey their motor and limits")
 {
   World world({.gravity = {}});
-  Body arm = world.create_body({.position = {1, 0, 0}}, Shape::box({1, 0.1f, 0.1f}));
-  Joint hinge = world.create_joint(HingeJointOptions{.a = arm, .anchor = {}, .axis = {0, 0, 1}});
+  Body arm = world.create_body({.position = {1, 0, 0}, .shape = Shape::box({1, 0.1f, 0.1f})});
+  Joint hinge = world.create_hinge({.a = arm, .anchor = {}, .axis = {0, 0, 1}});
 
   // The world is body B, so the angle is measured from the moving body.
   hinge.set_motor(Motor{2, 1e6f});
@@ -62,8 +62,8 @@ TEST_CASE("Hinges count full turns and obey their motor and limits")
 TEST_CASE("Hinge motors never exceed their torque")
 {
   World world({.gravity = {}});
-  const Body box = world.create_body({}, Shape::box({0.5f, 0.5f, 0.5f}));
-  world.create_joint(HingeJointOptions{.a = box, .anchor = {}, .axis = {0, 1, 0}, .motor = Motor{-100, 50}});
+  const Body box = world.create_body({.shape = Shape::box({0.5f, 0.5f, 0.5f})});
+  world.create_hinge({.a = box, .anchor = {}, .axis = {0, 1, 0}, .motor = Motor{-100, 50}});
   simulate(world, 1);
   const f32 inertia = box.mass() / 6;
   CHECK(box.angular_velocity().y == near(50 / inertia, 0.02 * 50 / inertia));
@@ -72,10 +72,9 @@ TEST_CASE("Hinge motors never exceed their torque")
 TEST_CASE("Sliders move along their axis only, with limits and a spring")
 {
   World world;
-  Body box = world.create_body({}, Shape::box({0.2f, 0.2f, 0.2f}));
+  Body box = world.create_body({.shape = Shape::box({0.2f, 0.2f, 0.2f})});
   // Gravity pulls the box down to its limit. With the world as B the value has the opposite sign.
-  Joint slider = world.create_joint(
-    SliderJointOptions{.a = box, .anchor = {}, .axis = {0, 1, 0}, .limits = Range{0, 1.5f}});
+  Joint slider = world.create_slider({.a = box, .anchor = {}, .axis = {0, 1, 0}, .limits = Range{0, 1.5f}});
   box.apply_impulse({30, 0, 10});
   simulate(world, 2);
   CHECK(box.position().y == near(-1.5, 0.02));
@@ -92,10 +91,10 @@ TEST_CASE("Sliders move along their axis only, with limits and a spring")
 TEST_CASE("Fixed joints hold a cantilever")
 {
   World world({.sleeping = false});
-  Body last = world.create_static(Shape::box({0.5f, 0.5f, 0.5f}));
+  Body last = world.create_static({.shape = Shape::box({0.5f, 0.5f, 0.5f})});
   for (i32 i = 0; i < 4; i++) {
-    const Body next = world.create_body({.position = {1 + f32(i), 0, 0}}, Shape::box({0.5f, 0.2f, 0.2f}));
-    world.create_joint(FixedJointOptions{.a = last, .b = next, .anchor = {0.5f + f32(i), 0, 0}});
+    const Body next = world.create_body({.position = {1 + f32(i), 0, 0}, .shape = Shape::box({0.5f, 0.2f, 0.2f})});
+    world.create_fixed_joint({.a = last, .b = next, .anchor = {0.5f + f32(i), 0, 0}});
     last = next;
   }
   simulate(world, 5);
@@ -105,11 +104,10 @@ TEST_CASE("Fixed joints hold a cantilever")
 TEST_CASE("Ball joints stay within their cone and twist limits")
 {
   World world({.gravity = {}});
-  const Body base = world.create_body({.type = BodyType::static_body}, Shape::sphere(0.1f));
-  Body arm = world.create_body({.position = {0, 1, 0}}, Shape::box({0.1f, 0.5f, 0.1f}));
-  const Joint joint = world.create_joint(
-    BallJointOptions{
-      .a = base,
+  const Body base = world.create_body({.type = BodyType::static_body, .shape = Shape::sphere(0.1f)});
+  Body arm = world.create_body({.position = {0, 1, 0}, .shape = Shape::box({0.1f, 0.5f, 0.1f})});
+  const Joint joint = world.create_ball_joint(
+    {.a = base,
       .b = arm,
       .anchor = {},
       .axis = {0, 1, 0},
@@ -135,11 +133,10 @@ TEST_CASE("Ball joints stay within their cone and twist limits")
 TEST_CASE("Distance joints act as rods and ropes")
 {
   World world({.sleeping = false});
-  const Body on_rod = world.create_body({.position = {2, 0, 0}}, Shape::sphere(0.2f));
-  world.create_joint(DistanceJointOptions{.a = on_rod, .anchor_a = {2, 0, 0}, .anchor_b = {0, 0, 0}});
-  const Body on_rope = world.create_body({.position = {1, 0, 5}}, Shape::sphere(0.2f));
-  world.create_joint(
-    DistanceJointOptions{.a = on_rope, .anchor_a = {1, 0, 5}, .anchor_b = {0, 0, 5}, .limits = Range{0, 3}});
+  const Body on_rod = world.create_body({.position = {2, 0, 0}, .shape = Shape::sphere(0.2f)});
+  world.create_distance_joint({.a = on_rod, .anchor_a = {2, 0, 0}, .anchor_b = {0, 0, 0}});
+  const Body on_rope = world.create_body({.position = {1, 0, 5}, .shape = Shape::sphere(0.2f)});
+  world.create_distance_joint({.a = on_rope, .anchor_a = {1, 0, 5}, .anchor_b = {0, 0, 5}, .limits = Range{0, 3}});
   f32 rod_error = 0;
   f32 longest_rope = 0;
   for (i32 i = 0; i < 300; i++) {
@@ -160,14 +157,13 @@ static f32 widest_gap_of_falling_chain(Quat link_rotation, i32 substeps)
   Array<Joint> joints;
   for (i32 i = 0; i < 40; i++) {
     const Body link = world.create_body(
-      {.position = {0.5f + f32(i), 0, 0}, .rotation = link_rotation},
-      Shape::capsule(0.1f, 0.35f));
+      {.position = {0.5f + f32(i), 0, 0}, .rotation = link_rotation, .shape = Shape::capsule(0.1f, 0.35f)});
     const bool is_first = i == 0;
     const BallJointOptions options{
       .a = is_first ? link : last,
       .b = is_first ? Body{} : link,
       .anchor = {f32(i), 0, 0}};
-    joints.push_back(world.create_joint(options));
+    joints.push_back(world.create_ball_joint(options));
     last = link;
   }
   f32 widest = 0;
@@ -197,8 +193,8 @@ TEST_CASE("A long chain of links that stand across it stays together")
 TEST_CASE("Joined bodies collide again once their last joint is gone")
 {
   World world({.gravity = {}});
-  const Body a = world.create_body({}, Shape::sphere(0.5f));
-  const Body b = world.create_body({.position = {0.5f, 0, 0}}, Shape::sphere(0.5f));
+  const Body a = world.create_body({.shape = Shape::sphere(0.5f)});
+  const Body b = world.create_body({.position = {0.5f, 0, 0}, .shape = Shape::sphere(0.5f)});
   const DistanceJointOptions options{
     .a = a,
     .b = b,
@@ -206,8 +202,8 @@ TEST_CASE("Joined bodies collide again once their last joint is gone")
     .anchor_b = {0.5f, 0, 0},
     .limits = Range{0, 5},
     .collide_connected = false};
-  Joint first = world.create_joint(options);
-  Joint second = world.create_joint(options);
+  Joint first = world.create_distance_joint(options);
+  Joint second = world.create_distance_joint(options);
   simulate(world, 0.5f);
   CHECK(distance(a.position(), b.position()) == near(0.5, 1e-3));
 

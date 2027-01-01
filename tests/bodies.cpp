@@ -6,8 +6,9 @@ TEST_CASE("Moving a body by hand keeps its velocity")
 {
   World world({.gravity = {}});
   Body body = world.create_body(
-    {.linear_velocity = {1, 0, 0}, .angular_velocity = {0, 0, 3}},
-    ColliderOptions(Shape::sphere(0.5f), Transform{{1, 0, 0}, {}}));
+    {.colliders = {{.shape = Shape::sphere(0.5f), .local = {{1, 0, 0}, {}}}},
+      .linear_velocity = {1, 0, 0},
+      .angular_velocity = {0, 0, 3}});
   const Vec3 velocity = body.linear_velocity();
   body.set_transform({{100, 50, 0}, Quat::axis_angle({0, 1, 0}, 1)});
   CHECK((body.linear_velocity() == velocity));
@@ -20,11 +21,11 @@ TEST_CASE("Locked axes don't move even when a body is hit")
   add_ground(world);
   const Body box = world.create_body(
     {.position = {0, 3, 0},
+      .shape = Shape::box({0.5f, 0.5f, 0.5f}),
       .linear_velocity = {2, 0, 0},
       .angular_velocity = {1, 1, 1},
-      .locks = {.linear_z = true, .angular_x = true, .angular_y = true}},
-    Shape::box({0.5f, 0.5f, 0.5f}));
-  world.create_body({.position = {3, 1, 0.3f}}, Shape::sphere(1));
+      .locks = {.linear_z = true, .angular_x = true, .angular_y = true}});
+  world.create_body({.position = {3, 1, 0.3f}, .shape = Shape::sphere(1)});
   simulate(world, 4);
   CHECK(box.position().z == near(0, 1e-4));
   CHECK(box.angular_velocity().x == 0);
@@ -37,10 +38,10 @@ TEST_CASE("The mass of a body follows its colliders until it is overridden")
   World world;
   const Shape cube = Shape::box({0.5f, 0.5f, 0.5f});
   const Material material{.density = 2};
-  Body body = world.create_body({}, {cube, material});
+  Body body = world.create_body({.shape = cube, .material = material});
   CHECK(body.mass() == near(2, 1e-4));
 
-  Collider second = body.add_collider({cube, Transform{{1, 0, 0}, {}}, material});
+  Collider second = body.add_collider({.shape = cube, .local = {{1, 0, 0}, {}}, .material = material});
   CHECK(body.mass() == near(4, 1e-4));
   CHECK(body.center_of_mass().x == near(0.5, 1e-4));
   CHECK(body.position().x == near(0, 1e-5));
@@ -58,7 +59,7 @@ TEST_CASE("Bodies can change their type and be disabled")
 {
   World world;
   add_ground(world);
-  Body ball = world.create_body({.type = BodyType::static_body, .position = {0, 3, 0}}, Shape::sphere(0.5f));
+  Body ball = world.create_body({.type = BodyType::static_body, .position = {0, 3, 0}, .shape = Shape::sphere(0.5f)});
   simulate(world, 1);
   CHECK(ball.position().y == 3);
 
@@ -80,7 +81,7 @@ TEST_CASE("Bodies can change their type and be disabled")
 TEST_CASE("Disabled bodies can still be queried at their new pose")
 {
   World world;
-  Body ball = world.create_body({}, Shape::sphere(0.5f));
+  Body ball = world.create_body({.shape = Shape::sphere(0.5f)});
   ball.set_enabled(false);
   ball.set_position({10, 0, 0});
   CHECK(ball.contains({10, 0, 0}));
@@ -95,22 +96,68 @@ TEST_CASE("Disabled bodies can still be queried at their new pose")
 TEST_CASE("Handles of destroyed bodies stay invalid when their slot is reused")
 {
   World world;
-  Body destroyed = world.create_body({}, Shape::sphere(1));
+  Body destroyed = world.create_body({.shape = Shape::sphere(1)});
   const Collider collider = destroyed.colliders()[0];
   destroyed.destroy();
   CHECK_FALSE(destroyed);
   CHECK_FALSE(collider);
 
-  const Body next = world.create_body({}, Shape::sphere(1));
+  const Body next = world.create_body({.shape = Shape::sphere(1)});
   CHECK(next.index() == destroyed.index());
   CHECK_FALSE((next == destroyed));
   CHECK_FALSE(destroyed);
 }
 
+TEST_CASE("A body starts with the velocity of its options, wherever its mass is")
+{
+  World world({.gravity = {}});
+  const Shape ball = Shape::sphere(0.5f);
+  const Vec3 velocity{1, 0, 0};
+  const Vec3 spin{0, 0, 3};
+  const ColliderOptions off_center{.shape = ball, .local = {{2, 0, 0}, {}}};
+  const Body one = world.create_body(
+    {.colliders = {off_center}, .linear_velocity = velocity, .angular_velocity = spin});
+  const Body two = world.create_body(
+    {.position = {0, 9, 0},
+      .shape = ball,
+      .colliders = {off_center},
+      .linear_velocity = velocity,
+      .angular_velocity = spin});
+  for (const Body &body : {one, two}) {
+    CHECK((body.linear_velocity() == velocity));
+    CHECK((body.angular_velocity() == spin));
+  }
+  CHECK(one.center_of_mass().x == near(2, 1e-5));
+  CHECK(two.center_of_mass().x == near(1, 1e-5));
+}
+
+TEST_CASE("Options describe the collider of a body")
+{
+  World world;
+  const Body zone = world.create_static(
+    {.position = {0, 2, 0},
+      .shape = Shape::sphere(1),
+      .material = {.friction = 0.25f},
+      .filter = {.category = 4},
+      .trigger = true});
+  CHECK(zone.type() == BodyType::static_body);
+  REQUIRE(zone.colliders().size() == 1);
+  const Collider collider = zone.colliders()[0];
+  CHECK(collider.material().friction == 0.25f);
+  CHECK(collider.filter().category == 4);
+  CHECK(collider.is_trigger());
+
+  const Body pair = world.create_body({.shape = Shape::sphere(1), .colliders = {{.shape = Shape::box({1, 1, 1})}}});
+  REQUIRE(pair.colliders().size() == 2);
+  CHECK(pair.colliders()[0].shape().type() == ShapeType::sphere);
+  CHECK(pair.colliders()[1].shape().type() == ShapeType::box);
+  CHECK(world.create_body({}).colliders().empty());
+}
+
 TEST_CASE("Handles survive moving their world")
 {
   World original;
-  const Body ball = original.create_body({.position = {1, 2, 3}}, Shape::sphere(1));
+  const Body ball = original.create_body({.position = {1, 2, 3}, .shape = Shape::sphere(1)});
   World moved = std::move(original);
   moved.step(time_step);
   CHECK(ball.is_valid());
@@ -121,7 +168,7 @@ TEST_CASE("User data holds ids and pointers")
 {
   World world;
   i32 tile = 5;
-  Body body = world.create_body({.user_data = 1ull << 40}, ColliderOptions(Shape::sphere(1)));
+  Body body = world.create_body({.shape = Shape::sphere(1), .user_data = 1ull << 40});
   CHECK(body.user_data().id() == 1ull << 40);
   CHECK_FALSE(body.colliders()[0].user_data());
   body.set_user_data(&tile);
@@ -134,7 +181,7 @@ TEST_CASE("The motion of a body can be copied to another world")
 {
   const auto fill = [](World &world) {
     add_ground(world);
-    return world.create_body({.position = {0, 2, 0}}, Shape::cone(0.5f, 0.5f));
+    return world.create_body({.position = {0, 2, 0}, .shape = Shape::cone(0.5f, 0.5f)});
   };
   World server;
   World client;

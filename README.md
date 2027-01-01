@@ -15,14 +15,20 @@ Tumble loses.
 using namespace tumble;
 
 World world({.threads = 0}); // One per hardware thread.
-world.create_static(Shape::box({50, 1, 50}), {{0, -1, 0}, {}});
+world.create_static({.position = {0, -1, 0}, .shape = Shape::box({50, 1, 50})});
 
-const Body crate = world.create_body(
-  {.position = {0, 5, 0}},
-  {Shape::box({0.5f, 0.5f, 0.5f}), Material{.friction = 0.6f}});
-const Body door = world.create_body({.position = {3, 1, 0}}, Shape::box({0.5f, 1, 0.05f}));
-world.create_joint(
-  HingeJointOptions{.a = door, .anchor = {2.5f, 1, 0}, .axis = {0, 1, 0}, .limits = Range{0, radians(90)}});
+const Body crate = world.create_body({
+  .position = {0, 5, 0},
+  .shape = Shape::box({0.5f, 0.5f, 0.5f}),
+  .material = {.friction = 0.6f}
+});
+const Body door = world.create_body({.position = {3, 1, 0}, .shape = Shape::box({0.5f, 1, 0.05f})});
+world.create_hinge({
+  .a = door,
+  .anchor = {2.5f, 1, 0},
+  .axis = {0, 1, 0},
+  .limits = Range{0, radians(90)}
+});
 
 world.step(1 / 60.0f);
 
@@ -39,9 +45,22 @@ if (const auto hit = world.raycast(Ray::between({0, 9, 0}, {0, -9, 0}))) {
 [examples/game_server.cpp](examples/game_server.cpp) a small server that keeps a client up to date.
 
 - Shapes are values. Copy them, reuse them, forget them.
+- Options are named. Give what matters, in the order in which they are declared, and leave out the rest.
 - Bodies, colliders and joints are small handles that know when their object is gone.
 - Mass, centre of mass and inertia follow from the colliders. Override them if you want to.
 - Events are lists you read after `step()`. No callback classes.
+
+A body can have several shapes, each with its own place and material:
+
+```cpp
+const Body hammer = world.create_body({
+  .position = {0, 2, 0},
+  .colliders = {
+    {.shape = Shape::cylinder(0.03f, 0.3f), .material = {.density = 700}},
+    {.shape = Shape::box({0.1f, 0.05f, 0.05f}), .local = {{0, 0.3f, 0}, {}}, .material = {.density = 7800}}
+  }
+});
+```
 
 ## Characters
 
@@ -128,7 +147,7 @@ const auto hull = Shape::hull(points);
 if (!hull) {
   return report_error(hull); // tumble.shape: ...
 }
-world.create_body({}, *hull);
+world.create_body({.shape = *hull});
 ```
 
 Mistakes in the calling code, such as using the handle of a destroyed body, a negative radius or changing a world during
@@ -170,7 +189,7 @@ To use Tumble from another CMake project, fetch a release and link it:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(tumble GIT_REPOSITORY https://github.com/c-schembri/Tumble.git GIT_TAG v0.3.0)
+FetchContent_Declare(tumble GIT_REPOSITORY https://github.com/c-schembri/Tumble.git GIT_TAG v0.4.0)
 FetchContent_MakeAvailable(tumble)
 target_link_libraries(game PRIVATE tumble::tumble)
 ```

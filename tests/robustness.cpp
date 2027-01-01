@@ -21,9 +21,9 @@ static u64 hash_poses(const World &world)
 static u64 simulate_pile(i32 threads)
 {
   World world({.threads = threads});
-  world.create_static(grid_mesh(30, 30, [](f32 x, f32 z) {
+  world.create_static({.shape = grid_mesh(30, 30, [](f32 x, f32 z) {
     return 0.05f * (x * x + z * z) * 0.5f;
-  }));
+  })});
   const Shape shapes[] =
     {Shape::sphere(0.3f), Shape::capsule(0.2f, 0.3f), Shape::box({0.3f, 0.2f, 0.4f}), Shape::cylinder(0.3f, 0.3f, 10)};
   Random random;
@@ -32,15 +32,10 @@ static u64 simulate_pile(i32 threads)
     const Vec3 position{random.between(-4, 4), 2 + f32(i) * 0.04f, random.between(-4, 4)};
     const Vec3 axis{1, random.unit(), 0};
     const Quat rotation = Quat::axis_angle(axis, random.between(0, 3));
-    const Body body = world.create_body({.position = position, .rotation = rotation}, shapes[i % 4]);
+    const Body body = world.create_body({.position = position, .rotation = rotation, .shape = shapes[i % 4]});
     if (i % 10 == 9) {
-      world.create_joint(
-        DistanceJointOptions{
-          .a = last,
-          .b = body,
-          .anchor_a = last.position(),
-          .anchor_b = body.position(),
-          .limits = Range{0, 2}});
+      world.create_distance_joint(
+        {.a = last, .b = body, .anchor_a = last.position(), .anchor_b = body.position(), .limits = Range{0, 2}});
     }
     last = body;
   }
@@ -73,7 +68,7 @@ public:
   {
     const f32 choice = random_.unit();
     if (choice < 0.45f || bodies_.size() < 5) {
-      bodies_.push_back(world_.create_body({.position = random_position()}, shapes_[round % 4]));
+      bodies_.push_back(world_.create_body({.position = random_position(), .shape = shapes_[round % 4]}));
     } else if (choice < 0.6f) {
       destroy_body();
     } else if (choice < 0.7f) {
@@ -93,7 +88,7 @@ public:
     } else if (choice < 0.92f) {
       random_body().sleep();
     } else if (choice < 0.95f) {
-      random_body().add_collider({shapes_[(round + 1) % 4], Transform{{0.3f, 0, 0}, {}}});
+      random_body().add_collider({.shape = shapes_[(round + 1) % 4], .local = {{0.3f, 0, 0}, {}}});
     }
   }
 
@@ -133,7 +128,7 @@ private:
     }
     const Vec3 anchor = (a.position() + b.position()) * 0.5f;
     joints_.push_back(
-      world_.create_joint(BallJointOptions{.a = a, .b = b, .anchor = anchor, .collide_connected = collide_connected}));
+      world_.create_ball_joint({.a = a, .b = b, .anchor = anchor, .collide_connected = collide_connected}));
   }
 
   void destroy_joint()

@@ -5,7 +5,7 @@ using namespace support;
 TEST_CASE("Bodies fall freely")
 {
   World world;
-  const Body ball = world.create_body({.position = {0, 100, 0}}, Shape::sphere(0.5f));
+  const Body ball = world.create_body({.position = {0, 100, 0}, .shape = Shape::sphere(0.5f)});
   simulate(world, 2);
   CHECK(ball.position().y == near(100 - 0.5f * 9.81f * 4, 0.1));
   CHECK(ball.linear_velocity().y == near(-9.81f * 2, 0.01));
@@ -14,7 +14,8 @@ TEST_CASE("Bodies fall freely")
 TEST_CASE("A body spinning around its middle axis flips and keeps its momentum")
 {
   World world({.gravity = {}});
-  const Body plate = world.create_body({.angular_velocity = {0.01f, 5, 0.01f}}, Shape::box({1.5f, 0.5f, 0.1f}));
+  const Body plate = world.create_body(
+    {.shape = Shape::box({1.5f, 0.5f, 0.1f}), .angular_velocity = {0.01f, 5, 0.01f}});
   const auto momentum = [&] {
     const Vec3 local_velocity = inverse_rotate(plate.rotation(), plate.angular_velocity());
     return rotate(plate.rotation(), plate.mass_properties().inertia * local_velocity);
@@ -44,9 +45,9 @@ TEST_CASE("A dumbbell spins easily around its own axis")
   World world({.gravity = {}});
   const Material light{.density = 1};
   Body dumbbell = world.create_body(
-    {},
-    {ColliderOptions(Shape::sphere(1), Transform{{2, 2, 0}, {}}, light),
-      ColliderOptions(Shape::sphere(1), Transform{{-2, -2, 0}, {}}, light)});
+    {.colliders = {
+       {.shape = Shape::sphere(1), .local = {{2, 2, 0}, {}}, .material = light},
+       {.shape = Shape::sphere(1), .local = {{-2, -2, 0}, {}}, .material = light}}});
   const f32 sphere_mass = 4.18879f;
   const f32 inertia = 2 * 0.4f * sphere_mass;
   const Vec3 axis{0.70710678f, 0.70710678f, 0};
@@ -65,8 +66,9 @@ TEST_CASE("Friction is equally strong in every direction")
       World world({.sleeping = false});
       add_ground(world);
       Body box = world.create_body(
-        {.position = {0, 0.25f, 0}, .locks = {.angular_x = true, .angular_y = true, .angular_z = true}},
-        Shape::box({1, 0.25f, 1}));
+        {.position = {0, 0.25f, 0},
+          .shape = Shape::box({1, 0.25f, 1}),
+          .locks = {.angular_x = true, .angular_y = true, .angular_z = true}});
       simulate(world, 0.5f);
       for (i32 step = 0; step < 60; step++) {
         box.apply_force(direction * (push * box.mass() * 9.81f));
@@ -88,8 +90,7 @@ TEST_CASE("Friction stops a sliding box after the right distance")
   World world;
   add_ground(world);
   const Body box = world.create_body(
-    {.position = {0, 0.5f, 0}, .linear_velocity = {5, 0, 0}},
-    Shape::box({0.5f, 0.5f, 0.5f}));
+    {.position = {0, 0.5f, 0}, .shape = Shape::box({0.5f, 0.5f, 0.5f}), .linear_velocity = {5, 0, 0}});
   simulate(world, 3);
   CHECK(box.position().x == near(25 / (2 * 0.5f * 9.81f), 0.1));
 }
@@ -101,10 +102,13 @@ TEST_CASE("A box on an incline holds or slides depending on its friction")
   for (const f32 friction : {0.6f, 0.4f}) {
     World world({.sleeping = false});
     const Material material{.friction = friction};
-    world.create_static({Shape::box({50, 1, 50}), material}, {rotate(tilt, {0, -1, 0}), tilt});
+    world.create_static(
+      {.position = rotate(tilt, {0, -1, 0}), .rotation = tilt, .shape = Shape::box({50, 1, 50}), .material = material});
     const Body box = world.create_body(
-      {.position = rotate(tilt, {0, 0.5f, 0}), .rotation = tilt},
-      {Shape::box({0.5f, 0.5f, 0.5f}), material});
+      {.position = rotate(tilt, {0, 0.5f, 0}),
+        .rotation = tilt,
+        .shape = Shape::box({0.5f, 0.5f, 0.5f}),
+        .material = material});
     const Vec3 start = box.position();
     simulate(world, 2);
 
@@ -123,7 +127,7 @@ TEST_CASE("Friction against turning depends on the size of the contact area")
   World world({.sleeping = false});
   add_ground(world);
   const f32 size = 0.05f;
-  Body box = world.create_body({.position = {0, size, 0}}, Shape::box({size, size, size}));
+  Body box = world.create_body({.position = {0, size, 0}, .shape = Shape::box({size, size, size})});
   simulate(world, 0.5f);
   box.set_angular_velocity({0, 30, 0});
   i32 steps = 0;
@@ -143,8 +147,7 @@ TEST_CASE("Balls bounce as high as their restitution allows")
     World world({.sleeping = false});
     add_ground(world, {.restitution = 0});
     const Body ball = world.create_body(
-      {.position = {0, 5.5f, 0}},
-      {Shape::sphere(0.5f), Material{.restitution = restitution}});
+      {.position = {0, 5.5f, 0}, .shape = Shape::sphere(0.5f), .material = {.restitution = restitution}});
     f32 peak = 0;
     bool has_bounced = false;
     for (i32 i = 0; i < 150; i++) {
@@ -162,8 +165,9 @@ TEST_CASE("An elastic hit passes the whole momentum on")
 {
   World world({.gravity = {}});
   const Material steel{.friction = 0, .restitution = 1};
-  const Body moving = world.create_body({.linear_velocity = {4, 0, 0}}, {Shape::sphere(0.5f), steel});
-  const Body resting = world.create_body({.position = {3, 0, 0}}, {Shape::sphere(0.5f), steel});
+  const Body moving = world.create_body(
+    {.shape = Shape::sphere(0.5f), .material = steel, .linear_velocity = {4, 0, 0}});
+  const Body resting = world.create_body({.position = {3, 0, 0}, .shape = Shape::sphere(0.5f), .material = steel});
   simulate(world, 1);
   CHECK(moving.linear_velocity().x == near(0, 0.02));
   CHECK(resting.linear_velocity().x == near(4, 0.02));
@@ -173,7 +177,8 @@ TEST_CASE("A sliding sphere starts to roll at five sevenths of its speed")
 {
   World world({.sleeping = false});
   add_ground(world);
-  const Body ball = world.create_body({.position = {0, 0.5f, 0}, .linear_velocity = {5, 0, 0}}, Shape::sphere(0.5f));
+  const Body ball = world.create_body(
+    {.position = {0, 0.5f, 0}, .shape = Shape::sphere(0.5f), .linear_velocity = {5, 0, 0}});
   simulate(world, 3);
   CHECK(ball.linear_velocity().x == near(5 * 5.0f / 7, 0.05));
   CHECK(ball.angular_velocity().z == near(-ball.linear_velocity().x / 0.5f, 0.1));

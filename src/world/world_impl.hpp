@@ -103,7 +103,8 @@ struct WorldImpl : detail::HookAllocated {
   void for_each_joint_of(i32 body, Visit &&visit) const;
 
   // Bodies.
-  i32 create_body(const BodyOptions &body_options);
+  /// `type` takes the place of the one in the options.
+  i32 create_body(const BodyOptions &body_options, BodyType type);
   void destroy_body(i32 body);
   void update_mass(i32 body);
   void apply_mass(i32 body, const MassProperties &properties);

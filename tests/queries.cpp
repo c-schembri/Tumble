@@ -8,7 +8,7 @@ static Array<Body> add_row_of_balls(World &world)
 {
   Array<Body> balls;
   for (i32 i = 0; i < 5; i++) {
-    balls.push_back(world.create_body({.position = {f32(i) * 2, 0.5f, 0}}, Shape::sphere(0.5f)));
+    balls.push_back(world.create_body({.position = {f32(i) * 2, 0.5f, 0}, .shape = Shape::sphere(0.5f)}));
   }
   return balls;
 }
@@ -46,16 +46,19 @@ TEST_CASE("A ray is blocked exactly when it has a first hit")
   };
   const Shape shapes[] =
     {Shape::sphere(0.5f), Shape::capsule(0.3f, 0.5f), Shape::box({0.5f, 0.3f, 0.4f}), Shape::cylinder(0.4f, 0.5f)};
-  world.create_static(grid_mesh(20, 40, [](f32 x, f32 z) {
+  world.create_static({.shape = grid_mesh(20, 40, [](f32 x, f32 z) {
     return std::sin(x) * std::cos(z);
-  }));
+  })});
   for (i32 i = 0; i < 200; i++) {
     const BodyType type = i % 2 == 0 ? BodyType::static_body : BodyType::dynamic_body;
     const u32 category = i % 3 == 0 ? 2 : 1;
-    const ColliderOptions collider(shapes[i % 4], {}, {.category = category});
     world.create_body(
-      {.type = type, .position = place(5), .rotation = random.rotation()},
-      i % 5 == 0 ? ColliderOptions(collider).as_trigger() : collider);
+      {.type = type,
+        .position = place(5),
+        .rotation = random.rotation(),
+        .shape = shapes[i % 4],
+        .filter = {.category = category},
+        .trigger = i % 5 == 0});
   }
 
   const Array<Body> bodies = world.bodies();
@@ -98,10 +101,11 @@ TEST_CASE("Debug lines can be limited to a region and to categories")
     {{-4, 1, 2}, Quat::axis_angle({0, 1, 0}, 2)}};
   const Shape *const surfaces[] = {&ground, &field};
   for (i32 i = 0; i < 2; i++) {
-    world.create_static(ColliderOptions(*surfaces[i], {}, {.category = 2}), poses[i]);
+    world.create_static(
+      {.position = poses[i].position, .rotation = poses[i].rotation, .shape = *surfaces[i], .filter = {.category = 2}});
   }
-  const Body near_ball = world.create_body({.position = {0, 3, 0}}, Shape::sphere(0.5f));
-  world.create_body({.position = {30, 3, 0}}, Shape::sphere(0.5f));
+  const Body near_ball = world.create_body({.position = {0, 3, 0}, .shape = Shape::sphere(0.5f)});
+  world.create_body({.position = {30, 3, 0}, .shape = Shape::sphere(0.5f)});
   const std::size_t lines_per_ball = 3 * 24;
   CHECK(world.debug_lines({.mask = 1}).size() == 2 * lines_per_ball);
   CHECK(world.debug_lines({.mask = 4}).empty());
@@ -132,8 +136,8 @@ TEST_CASE("Debug lines can be limited to a region and to categories")
   const Aabb endless{{-FLT_MAX, -FLT_MAX, -FLT_MAX}, {FLT_MAX, FLT_MAX, FLT_MAX}};
   CHECK(world.debug_lines({.region = endless}).size() == world.debug_lines().size());
 
-  const Body far_ball = world.create_body({.position = {100, 3, 0}}, Shape::sphere(0.5f));
-  world.create_joint(DistanceJointOptions{.a = near_ball, .b = far_ball});
+  const Body far_ball = world.create_body({.position = {100, 3, 0}, .shape = Shape::sphere(0.5f)});
+  world.create_distance_joint({.a = near_ball, .b = far_ball});
   const DebugOptions only_joints{.shapes = false, .contacts = false, .region = region};
   CHECK(world.debug_lines(only_joints).size() == 3);
   DebugOptions elsewhere = only_joints;
@@ -146,7 +150,7 @@ TEST_CASE("Debug lines show the contacts of a region and of categories")
   World world;
   add_ground(world);
   for (const f32 x : {0.0f, 20.0f}) {
-    world.create_body({.position = {x, 0.5f, 0}}, {Shape::sphere(0.5f), {}, {.category = 2}});
+    world.create_body({.position = {x, 0.5f, 0}, .shape = Shape::sphere(0.5f), .filter = {.category = 2}});
   }
   simulate(world, 0.1f);
   const Aabb region{{-1, -1, -1}, {1, 1, 1}};
@@ -196,9 +200,9 @@ TEST_CASE("Shape casts stop at the first collider in their way")
 TEST_CASE("Shape casts stop at the surface of a mesh")
 {
   World world;
-  world.create_static(grid_mesh(10, 10, [](f32 x, f32) {
+  world.create_static({.shape = grid_mesh(10, 10, [](f32 x, f32) {
     return x * 0.5f;
-  }));
+  })});
   const auto hit = world.shape_cast(Shape::sphere(0.5f), {{0, 5, 0}, {}}, {0, -10, 0});
   REQUIRE(hit);
   if (hit) {
@@ -211,10 +215,10 @@ TEST_CASE("Shape casts stop at the surface of a mesh")
 TEST_CASE("Bodies that were moved by hand are found and touch at their new place")
 {
   World world;
-  world.create_static(Shape::box({50, 1, 50}), {{0, -1, 0}, {}});
+  world.create_static({.position = {0, -1, 0}, .shape = Shape::box({50, 1, 50})});
   Array<Body> boxes;
   for (i32 i = 0; i < 50; i++) {
-    boxes.push_back(world.create_body({.position = {f32(i) * 2 - 50, 30, 0}}, Shape::box({0.5f, 0.5f, 0.5f})));
+    boxes.push_back(world.create_body({.position = {f32(i) * 2 - 50, 30, 0}, .shape = Shape::box({0.5f, 0.5f, 0.5f})}));
   }
   world.step(time_step);
 
@@ -238,8 +242,8 @@ TEST_CASE("Shapes that belong to no body can be collided with the world")
 {
   World world;
   add_ground(world);
-  const Body wall = world.create_static(Shape::box({0.5f, 2, 2}), {{2, 2, 0}, {}});
-  world.create_static(ColliderOptions(Shape::sphere(3), Transform{}).as_trigger());
+  const Body wall = world.create_static({.position = {2, 2, 0}, .shape = Shape::box({0.5f, 2, 2})});
+  world.create_static({.shape = Shape::sphere(3), .trigger = true});
   const Shape ball = Shape::sphere(1);
   const Transform pose{{0.6f, 0.9f, 0}, {}};
   CHECK(world.overlaps(ball, pose));
@@ -276,7 +280,7 @@ TEST_CASE("Queries give the same answers from many threads at once")
   Random random;
   for (i32 i = 0; i < 300; i++) {
     const Vec3 position{random.between(-20, 20), random.between(0, 5), random.between(-20, 20)};
-    world.create_body({.position = position}, Shape::capsule(0.3f, 0.4f));
+    world.create_body({.position = position, .shape = Shape::capsule(0.3f, 0.4f)});
   }
 
   struct Answer {

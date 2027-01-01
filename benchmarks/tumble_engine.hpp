@@ -64,47 +64,38 @@ public:
 
   Body add_body(const Shape &shape, Vec3 position, const BodySettings &settings = {})
   {
-    ColliderOptions collider(shape, Material{.friction = settings.friction});
-    collider.trigger = settings.trigger;
-    return world.create_body({.type = settings.type, .position = position, .rotation = settings.rotation}, collider);
+    return world.create_body(
+      {.type = settings.type,
+        .position = position,
+        .rotation = settings.rotation,
+        .shape = shape,
+        .material = {.friction = settings.friction},
+        .trigger = settings.trigger});
   }
 
   Joint add_joint(JointKind kind, Body a, Body b, Vec3 anchor)
   {
     switch (kind) {
     case JointKind::ball:
-      return world.create_joint(BallJointOptions{.a = a, .b = b, .anchor = anchor});
+      return world.create_ball_joint({.a = a, .b = b, .anchor = anchor});
     case JointKind::ball_with_cone:
-      return world.create_joint(
-        BallJointOptions{.a = a, .b = b, .anchor = anchor, .axis = {1, 0, 0}, .cone_limit = 0.3f});
+      return world.create_ball_joint({.a = a, .b = b, .anchor = anchor, .axis = {1, 0, 0}, .cone_limit = 0.3f});
     case JointKind::hinge:
-      return world.create_joint(HingeJointOptions{.a = a, .b = b, .anchor = anchor, .axis = {0, 0, 1}});
+      return world.create_hinge({.a = a, .b = b, .anchor = anchor, .axis = {0, 0, 1}});
     case JointKind::driven_hinge:
-      return world.create_joint(
-        HingeJointOptions{
-          .a = a,
-          .b = b,
-          .anchor = anchor,
-          .axis = {0, 0, 1},
-          .limits = Range{-0.3f, 0.3f},
-          .motor = Motor{1, 50}});
+      return world.create_hinge(
+        {.a = a, .b = b, .anchor = anchor, .axis = {0, 0, 1}, .limits = Range{-0.3f, 0.3f}, .motor = Motor{1, 50}});
     case JointKind::slider:
-      return world.create_joint(SliderJointOptions{.a = a, .b = b, .anchor = anchor, .axis = {0, 1, 0}});
+      return world.create_slider({.a = a, .b = b, .anchor = anchor, .axis = {0, 1, 0}});
     case JointKind::driven_slider:
-      return world.create_joint(
-        SliderJointOptions{
-          .a = a,
-          .b = b,
-          .anchor = anchor,
-          .axis = {0, 1, 0},
-          .limits = Range{-0.2f, 0.2f},
-          .motor = Motor{1, 50}});
+      return world.create_slider(
+        {.a = a, .b = b, .anchor = anchor, .axis = {0, 1, 0}, .limits = Range{-0.2f, 0.2f}, .motor = Motor{1, 50}});
     case JointKind::fixed:
-      return world.create_joint(FixedJointOptions{.a = a, .b = b, .anchor = anchor});
+      return world.create_fixed_joint({.a = a, .b = b, .anchor = anchor});
     case JointKind::distance:
       break;
     }
-    return world.create_joint(DistanceJointOptions{.a = a, .b = b, .anchor_a = a.position(), .anchor_b = b.position()});
+    return world.create_distance_joint({.a = a, .b = b, .anchor_a = a.position(), .anchor_b = b.position()});
   }
 
   void step()

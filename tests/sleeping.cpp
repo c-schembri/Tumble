@@ -8,7 +8,7 @@ TEST_CASE("Bodies that touch fall asleep and wake together")
   Body ground = add_ground(world);
   Array<Body> boxes;
   for (i32 i = 0; i < 5; i++) {
-    boxes.push_back(world.create_body({.position = {0, 0.5f + f32(i), 0}}, Shape::box({0.5f, 0.5f, 0.5f})));
+    boxes.push_back(world.create_body({.position = {0, 0.5f + f32(i), 0}, .shape = Shape::box({0.5f, 0.5f, 0.5f})}));
   }
   simulate(world, 3);
   for (const Body &box : boxes) {
@@ -40,9 +40,8 @@ TEST_CASE("A kinematic platform wakes and carries what stands on it")
 {
   World world;
   Body platform = world.create_body(
-    {.type = BodyType::kinematic_body, .position = {0, -0.5f, 0}},
-    Shape::box({5, 0.5f, 5}));
-  const Body box = world.create_body({.position = {0, 0.5f, 0}}, Shape::box({0.5f, 0.5f, 0.5f}));
+    {.type = BodyType::kinematic_body, .position = {0, -0.5f, 0}, .shape = Shape::box({5, 0.5f, 5})});
+  const Body box = world.create_body({.position = {0, 0.5f, 0}, .shape = Shape::box({0.5f, 0.5f, 0.5f})});
   simulate(world, 3);
   CHECK_FALSE(box.is_awake());
 

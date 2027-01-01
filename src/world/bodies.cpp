@@ -5,7 +5,7 @@
 
 namespace tumble {
 
-i32 WorldImpl::create_body(const BodyOptions &body_options)
+i32 WorldImpl::create_body(const BodyOptions &body_options, BodyType type)
 {
   require_idle();
   const Transform pose{body_options.position, body_options.rotation};
@@ -19,7 +19,7 @@ i32 WorldImpl::create_body(const BodyOptions &body_options)
   body = {};
   body.generation = generation;
   body.alive = true;
-  body.type = body_options.type;
+  body.type = type;
   body.center_of_mass = pose.position;
   body.rotation = normalize(pose.rotation);
   body.linear_velocity = body_options.linear_velocity;
@@ -34,6 +34,23 @@ i32 WorldImpl::create_body(const BodyOptions &body_options)
   body.user_data = body_options.user_data;
   update_mass(index);
   add_awake(index);
+
+  if (body_options.shape) {
+    add_collider(
+      index,
+      {.shape = *body_options.shape,
+        .material = body_options.material,
+        .filter = body_options.filter,
+        .trigger = body_options.trigger});
+  }
+  for (const ColliderOptions &collider : body_options.colliders) {
+    add_collider(index, collider);
+  }
+  // Every collider moved the centre of mass, but the options give the velocity of the final one.
+  if (type != BodyType::static_body) {
+    bodies[index].linear_velocity = body_options.linear_velocity;
+    bodies[index].stop_locked_axes();
+  }
   return index;
 }
 

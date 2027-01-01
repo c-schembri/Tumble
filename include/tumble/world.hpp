@@ -4,7 +4,6 @@
 #include <tumble/events.hpp>
 #include <tumble/joint.hpp>
 #include <tumble/query.hpp>
-#include <initializer_list>
 
 namespace tumble {
 
@@ -70,15 +69,14 @@ public:
   World &operator=(World &&) noexcept;
 
   Body create_body(const BodyOptions &options);
-  Body create_body(const BodyOptions &options, const ColliderOptions &collider);
-  Body create_body(const BodyOptions &options, std::initializer_list<ColliderOptions> colliders);
-  Body create_static(const ColliderOptions &collider, const Transform &pose = {});
+  /// The same with the type static_body.
+  Body create_static(const BodyOptions &options);
 
-  Joint create_joint(const FixedJointOptions &options);
-  Joint create_joint(const BallJointOptions &options);
-  Joint create_joint(const HingeJointOptions &options);
-  Joint create_joint(const SliderJointOptions &options);
-  Joint create_joint(const DistanceJointOptions &options);
+  Joint create_fixed_joint(const FixedJointOptions &options);
+  Joint create_ball_joint(const BallJointOptions &options);
+  Joint create_hinge(const HingeJointOptions &options);
+  Joint create_slider(const SliderJointOptions &options);
+  Joint create_distance_joint(const DistanceJointOptions &options);
 
   /// Advances the simulation. Use the same `seconds` every time for reproducible results.
   void step(f32 seconds);

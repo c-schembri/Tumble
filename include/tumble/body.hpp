@@ -35,7 +35,9 @@ struct CollisionFilter {
   u32 mask = 0xFFFFFFFFu;
 };
 
+/// A shape on a body, and how it behaves.
 struct ColliderOptions {
+  /// Must be given.
   Shape shape;
   /// Pose relative to the body.
   Transform local{};
@@ -46,26 +48,6 @@ struct ColliderOptions {
   /// Whether ray casts and other queries see it.
   bool queryable = true;
   UserData user_data{};
-
-  ColliderOptions(Shape shape_value) : shape(std::move(shape_value))
-  {
-  }
-
-  ColliderOptions(Shape shape_value, Transform pose, Material surface = {}, CollisionFilter collision_filter = {})
-      : shape(std::move(shape_value)), local(pose), material(surface), filter(collision_filter)
-  {
-  }
-
-  ColliderOptions(Shape shape_value, Material surface, CollisionFilter collision_filter = {})
-      : shape(std::move(shape_value)), material(surface), filter(collision_filter)
-  {
-  }
-
-  ColliderOptions &as_trigger()
-  {
-    trigger = true;
-    return *this;
-  }
 };
 
 /// World axes along or around which a body cannot move.
@@ -82,6 +64,15 @@ struct BodyOptions {
   BodyType type = BodyType::dynamic_body;
   Vec3 position{};
   Quat rotation{};
+  /// What the body collides with. The next three members describe it.
+  std::optional<Shape> shape{};
+  Material material{};
+  CollisionFilter filter{};
+  /// Report overlaps instead of colliding.
+  bool trigger = false;
+  /// More shapes, for a body made of several. Each has its own place, material and filter.
+  Array<ColliderOptions> colliders{};
+  /// Of the centre of mass.
   Vec3 linear_velocity{};
   Vec3 angular_velocity{};
   f32 linear_damping = 0;

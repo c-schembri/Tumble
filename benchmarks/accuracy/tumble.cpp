@@ -18,7 +18,7 @@ static Shape hull_of(std::span<const Vec3> points)
 
 static void add_ground(World &world)
 {
-  world.create_static(Shape::box({100, 1, 100}), {{0, -1, 0}, {}});
+  world.create_static({.position = {0, -1, 0}, .shape = Shape::box({100, 1, 100})});
 }
 
 static void simulate(World &world, i32 steps)
@@ -33,9 +33,9 @@ static void show_compound_inertia()
   World world({.gravity = {}});
   const Material light{.density = 1};
   Body dumbbell = world.create_body(
-    {},
-    {ColliderOptions(Shape::sphere(1), {{2, 2, 0}, {}}, light),
-      ColliderOptions(Shape::sphere(1), {{-2, -2, 0}, {}}, light)});
+    {.colliders = {
+       {.shape = Shape::sphere(1), .local = {{2, 2, 0}, {}}, .material = light},
+       {.shape = Shape::sphere(1), .local = {{-2, -2, 0}, {}}, .material = light}}});
   const f32 sphere_mass = 4.18879f;
   const f32 inertia = 2 * 0.4f * sphere_mass;
   const Vec3 axis{0.70710678f, 0.70710678f, 0};
@@ -78,7 +78,7 @@ static void show_twist_friction()
   World world({.sleeping = false});
   add_ground(world);
   const f32 size = 0.05f;
-  Body box = world.create_body({.position = {0, size, 0}}, Shape::box({size, size, size}));
+  Body box = world.create_body({.position = {0, size, 0}, .shape = Shape::box({size, size, size})});
   simulate(world, 60);
   box.set_angular_velocity({0, 30, 0});
   i32 steps = 0;
@@ -98,7 +98,8 @@ static void show_twist_friction()
 static void show_gyroscopic_motion()
 {
   World world({.gravity = {}, .sleeping = false});
-  const Body plate = world.create_body({.angular_velocity = {0.01f, 5, 0.01f}}, Shape::box({1.5f, 0.5f, 0.1f}));
+  const Body plate = world.create_body(
+    {.shape = Shape::box({1.5f, 0.5f, 0.1f}), .angular_velocity = {0.01f, 5, 0.01f}});
   const auto momentum = [&] {
     const Vec3 local_velocity = inverse_rotate(plate.rotation(), plate.angular_velocity());
     return rotate(plate.rotation(), plate.mass_properties().inertia * local_velocity);
@@ -120,8 +121,9 @@ static void show_gyroscopic_motion()
 static void show_tunneling()
 {
   World world({.gravity = {}});
-  world.create_static(Shape::box({0.1f, 5, 5}));
-  const Body ball = world.create_body({.position = {-5, 0, 0}, .linear_velocity = {50, 0, 0}}, Shape::sphere(0.1f));
+  world.create_static({.shape = Shape::box({0.1f, 5, 5})});
+  const Body ball = world.create_body(
+    {.position = {-5, 0, 0}, .shape = Shape::sphere(0.1f), .linear_velocity = {50, 0, 0}});
   simulate(world, 60);
   std::printf(
     "[ccd]       10 cm ball at 50 m/s against a 20 cm wall: expected x < 0, got x = %.1f\n",
@@ -179,7 +181,7 @@ static void show_stack(i32 height, bool sleeping)
   add_ground(world);
   Body top;
   for (i32 i = 0; i < height; i++) {
-    top = world.create_body({.position = {0, 0.5f + f32(i), 0}}, Shape::box({0.5f, 0.5f, 0.5f}));
+    top = world.create_body({.position = {0, 0.5f + f32(i), 0}, .shape = Shape::box({0.5f, 0.5f, 0.5f})});
   }
   simulate(world, 1200);
   const Vec3 position = top.position();

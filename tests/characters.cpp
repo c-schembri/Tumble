@@ -50,7 +50,7 @@ f32 overlap_depth(const World &world, Vec3 position, const CharacterOptions &opt
 
 void add_box(World &world, Vec3 center, Vec3 half_extents, Quat rotation = {})
 {
-  world.create_static(Shape::box(half_extents), {center, rotation});
+  world.create_static({.position = center, .rotation = rotation, .shape = Shape::box(half_extents)});
 }
 
 /// Stairs along +x that begin at x = 1.
@@ -175,7 +175,7 @@ TEST_CASE("Characters climb stairs made of triangles")
     add_quad({x, y + 0.2f, 0}, {x + 0.3f, y + 0.2f, 0});
   }
   add_quad({3.4f, 1.6f, 0}, {20, 1.6f, 0});
-  world.create_static(valid(Shape::mesh(vertices, indices)));
+  world.create_static({.shape = valid(Shape::mesh(vertices, indices))});
   CharacterState state = standing(world, {});
   CHECK(state.position.y == near(0, 1e-3));
   state = walk(world, state, {{3, 0, 0}, 2});
@@ -253,7 +253,7 @@ TEST_CASE("Characters never pass through thin walls")
   World world;
   add_ground(world);
   const Shape sheet = flat_mesh(4, 20);
-  world.create_static(sheet, {{5, 5, 0}, Quat::axis_angle({0, 0, 1}, radians(90.0f))});
+  world.create_static({.position = {5, 5, 0}, .rotation = Quat::axis_angle({0, 0, 1}, radians(90.0f)), .shape = sheet});
   for (const f32 speed : {5.0f, 60.0f, 400.0f}) {
     CAPTURE(speed);
     const CharacterState state = walk(world, standing(world, {}), {{speed, 0, 0}, 1});
@@ -265,8 +265,10 @@ TEST_CASE("Platforms carry characters")
 {
   World world;
   const Body platform = world.create_body(
-    {.type = BodyType::kinematic_body, .position = {0, -0.5f, 0}, .linear_velocity = {2, 0.5f, 0}},
-    Shape::box({2, 0.5f, 2}));
+    {.type = BodyType::kinematic_body,
+      .position = {0, -0.5f, 0},
+      .shape = Shape::box({2, 0.5f, 2}),
+      .linear_velocity = {2, 0.5f, 0}});
   CharacterState state = standing(world, {});
   for (i32 i = 0; i < 120; i++) {
     world.step(time_step);
@@ -284,8 +286,10 @@ TEST_CASE("Moving obstacles push characters away")
   World world;
   add_ground(world);
   const Body ram = world.create_body(
-    {.type = BodyType::kinematic_body, .position = {-2, 1, 0}, .linear_velocity = {4, 0, 0}},
-    Shape::box({1, 0.9f, 2}));
+    {.type = BodyType::kinematic_body,
+      .position = {-2, 1, 0},
+      .shape = Shape::box({1, 0.9f, 2}),
+      .linear_velocity = {4, 0, 0}});
   CharacterState state = standing(world, {});
   for (i32 i = 0; i < 60; i++) {
     world.step(time_step);
@@ -303,7 +307,7 @@ TEST_CASE("Moving obstacles push characters away")
 TEST_CASE("The seams of a surface don't slow characters down")
 {
   World world;
-  world.create_static(flat_mesh(40, 40));
+  world.create_static({.shape = flat_mesh(40, 40)});
   Random random;
   for (i32 i = 0; i < 20; i++) {
     const Vec3 direction = normalize(mul(random.direction(), {1, 0, 1}));
@@ -318,8 +322,8 @@ TEST_CASE("Characters ignore triggers and filtered colliders")
 {
   World world;
   add_ground(world);
-  world.create_static(ColliderOptions(Shape::box({1, 1, 1}), Transform{{2, 1, 0}, {}}).as_trigger());
-  world.create_static(ColliderOptions(Shape::box({1, 1, 1}), Transform{{4, 1, 0}, {}}, {}, {.category = 4}));
+  world.create_static({.position = {2, 1, 0}, .shape = Shape::box({1, 1, 1}), .trigger = true});
+  world.create_static({.position = {4, 1, 0}, .shape = Shape::box({1, 1, 1}), .filter = {.category = 4}});
   CharacterOptions options = person;
   options.filter.mask = ~4u;
   const CharacterState state = walk(world, standing(world, {}), {{4, 0, 0}, 2}, options);
@@ -329,8 +333,8 @@ TEST_CASE("Characters ignore triggers and filtered colliders")
 TEST_CASE("Any direction can be up for a character")
 {
   World world;
-  world.create_static(Shape::box({1, 50, 50}), {{1, 0, 0}, {}});
-  world.create_static(Shape::box({5, 5, 1}), {{0, 0, 4}, {}});
+  world.create_static({.position = {1, 0, 0}, .shape = Shape::box({1, 50, 50})});
+  world.create_static({.position = {0, 0, 4}, .shape = Shape::box({5, 5, 1})});
   CharacterOptions options = person;
   options.up = {-1, 0, 0};
   CharacterState state{.position = {-1, 0, 0}};
@@ -355,7 +359,7 @@ TEST_CASE("Characters stay out of everything on rough ground")
     heights.push_back(std::sin(x * 0.35f) * 1.5f + std::cos(z * 0.27f) * 2 + std::sin(x * 1.7f + z) * 0.3f);
   }
   const Shape terrain = valid(Shape::height_field({.columns = side, .rows = side, .heights = heights}));
-  const Collider ground = world.create_static(terrain).colliders()[0];
+  const Collider ground = world.create_static({.shape = terrain}).colliders()[0];
   Random random;
   for (i32 i = 0; i < 300; i++) {
     const Vec3 position{random.between(-28, 28), random.between(-2, 3), random.between(-28, 28)};
@@ -366,13 +370,13 @@ TEST_CASE("Characters stay out of everything on rough ground")
       add_box(world, position, size, rotation);
       break;
     case 1:
-      world.create_static(Shape::capsule(size.x * 0.5f, 2), {position, {}});
+      world.create_static({.position = position, .shape = Shape::capsule(size.x * 0.5f, 2)});
       break;
     case 2:
-      world.create_static(box_hull(size), {position, rotation});
+      world.create_static({.position = position, .rotation = rotation, .shape = box_hull(size)});
       break;
     default:
-      world.create_static(torus(12, 8, 1 + size.x, 0.3f), {position, rotation});
+      world.create_static({.position = position, .rotation = rotation, .shape = torus(12, 8, 1 + size.x, 0.3f)});
       break;
     }
   }

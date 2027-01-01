@@ -14,10 +14,12 @@ TEST_CASE("Fast bodies never pass through a wall")
     for (const Shape &shape : shapes) {
       for (const f32 speed : {20.0f, 50.0f, 300.0f, 2000.0f}) {
         World world({.gravity = {}});
-        world.create_static(wall);
+        world.create_static({.shape = wall});
         const Body body = world.create_body(
-          {.position = {-5.03f, 0.2f, 0.1f}, .linear_velocity = {speed, 0, 0}, .angular_velocity = {3, 2, 9}},
-          shape);
+          {.position = {-5.03f, 0.2f, 0.1f},
+            .shape = shape,
+            .linear_velocity = {speed, 0, 0},
+            .angular_velocity = {3, 2, 9}});
         simulate(world, 1);
         CHECK(body.position().x < 0);
       }
@@ -28,10 +30,9 @@ TEST_CASE("Fast bodies never pass through a wall")
 TEST_CASE("Bullets hit moving bodies")
 {
   World world({.gravity = {}});
-  const Body target = world.create_body({.position = {0, 0, 0}}, Shape::box({0.05f, 1, 1}));
+  const Body target = world.create_body({.position = {0, 0, 0}, .shape = Shape::box({0.05f, 1, 1})});
   const Body bullet = world.create_body(
-    {.position = {-5, 0, 0}, .linear_velocity = {200, 0, 0}, .bullet = true},
-    Shape::sphere(0.05f));
+    {.position = {-5, 0, 0}, .shape = Shape::sphere(0.05f), .linear_velocity = {200, 0, 0}, .bullet = true});
   simulate(world, 0.5f);
   CHECK(bullet.position().x < target.position().x);
   CHECK(target.linear_velocity().x > 0.01f);
