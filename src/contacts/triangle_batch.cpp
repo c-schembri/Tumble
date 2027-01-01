@@ -84,6 +84,8 @@ void find_core_distances(const RoundCore &core, const TriangleBatch &batch, f32 
     const Vec3x8 crossing = madd(axis, first_height / (first_height - last_height), first);
     const Float8 passes_through = (first_height * last_height < zero) & triangles.contain(crossing);
     closest.squared_distance = select(passes_through, zero, closest.squared_distance);
+    closest.on_a = select(passes_through, crossing, closest.on_a);
+    closest.on_b = select(passes_through, crossing, closest.on_b);
   }
 
   const Float8 distance = sqrt(closest.squared_distance);

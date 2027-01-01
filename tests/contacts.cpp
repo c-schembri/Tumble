@@ -146,3 +146,24 @@ TEST_CASE("Both ends of a slightly tilted capsule touch with their own depth")
   const f32 difference = std::fabs(manifold.points[0].separation - manifold.points[1].separation);
   CHECK(difference == near(0.002, 2e-4));
 }
+
+TEST_CASE("A triangle that cuts through the middle of a capsule still pushes it somewhere")
+{
+  const Shape mesh = grid_mesh(8, 4, [](f32 x, f32 z) { return 0.6f * std::sin(3 * x) * std::cos(2 * z); });
+  Random random;
+  i32 contacts = 0;
+  i32 without_direction = 0;
+  for (i32 i = 0; i < 4000; i++) {
+    const Vec3 position{random.between(-1.5f, 1.5f), random.between(-1.0f, 1.0f), random.between(-1.5f, 1.5f)};
+    const auto manifolds = collide(mesh, {}, Shape::capsule(0.3f, 1.2f), {position, random.rotation()});
+    for (const ContactManifold &manifold : manifolds) {
+      contacts++;
+      without_direction += !is_finite(manifold.normal) || std::fabs(length(manifold.normal) - 1) > 1e-3f;
+      for (i32 k = 0; k < manifold.point_count; k++) {
+        without_direction += !is_finite(manifold.points[k].position) || !std::isfinite(manifold.points[k].separation);
+      }
+    }
+  }
+  CHECK(contacts > 2000);
+  CHECK(without_direction == 0);
+}
