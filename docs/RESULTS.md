@@ -7,6 +7,9 @@ Windows 11. Everything was compiled with clang-cl, Release and AVX2. Each value 
 `tumble_bench`. Columns without a number of threads use one thread. "-" means that the library has no such operation,
 that the benchmark doesn't measure it there, or that threads do not apply.
 
+The rays and debug lines of the zone were measured with version 0.3.0, everything else with 0.2.0. Comparing the two
+versions directly showed no difference beyond noise in the other operations that 0.3.0 touched.
+
 How to read the numbers:
 
 - All libraries run with their default solver settings, which do not do the same amount of work or reach the same
@@ -23,7 +26,10 @@ How to read the numbers:
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | step with 500 players, 2000 props, 4000 obstacles | ms/step | 15.3 | 3.66 | **2.01** | 7.6x | 1.8x | 0.701 | **0.648** | 1.1x |
 | move 500 characters | us | - | 1888 | **366** | - | 5.2x | - | **40.5** | - |
-| line of sight over 40 m | ns | 4432 | 452 | **267** | 16.6x | 1.7x | - | - | - |
+| first hit along 40 m | ns | 4540 | 450 | **272** | 16.7x | 1.7x | - | - | - |
+| line of sight over 40 m | ns | 2231 | 412 | **182** | 12.3x | 2.3x | - | - | - |
+| debug lines of the whole zone | us | - | - | **19308** | - | - | - | - | - |
+| debug lines within 20 m | us | - | - | **816** | - | - | - | - | - |
 | load and unload a tile with 200 trees | us | 538 | - | **78.7** | 6.8x | - | - | - | - |
 | step 200 small worlds with 20 bodies each | us | - | - | **1124** | - | - | - | - | - |
 

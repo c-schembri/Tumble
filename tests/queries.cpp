@@ -37,6 +37,130 @@ TEST_CASE("Ray casts find the first or all colliders and obey their filter")
   CHECK_FALSE(world.raycast(ray, {.mask = 8}));
 }
 
+TEST_CASE("A ray is blocked exactly when it has a first hit")
+{
+  World world;
+  Random random;
+  const auto place = [&](f32 height) {
+    return Vec3{random.between(-20, 20), random.between(-1, height), random.between(-20, 20)};
+  };
+  const Shape shapes[] =
+    {Shape::sphere(0.5f), Shape::capsule(0.3f, 0.5f), Shape::box({0.5f, 0.3f, 0.4f}), Shape::cylinder(0.4f, 0.5f)};
+  world.create_static(grid_mesh(20, 40, [](f32 x, f32 z) {
+    return std::sin(x) * std::cos(z);
+  }));
+  for (i32 i = 0; i < 200; i++) {
+    const BodyType type = i % 2 == 0 ? BodyType::static_body : BodyType::dynamic_body;
+    const u32 category = i % 3 == 0 ? 2 : 1;
+    const ColliderOptions collider(shapes[i % 4], {}, {.category = category});
+    world.create_body(
+      {.type = type, .position = place(5), .rotation = random.rotation()},
+      i % 5 == 0 ? ColliderOptions(collider).as_trigger() : collider);
+  }
+
+  const Array<Body> bodies = world.bodies();
+  i32 blocked_count = 0;
+  i32 wrong_count = 0;
+  for (i32 i = 0; i < 4000; i++) {
+    const Ray ray = Ray::between(place(5), place(5));
+    QueryFilter filter{
+      .mask = u32(i % 4),
+      .include_triggers = i % 3 == 0,
+      .ignore = bodies[random.index(bodies.size())]};
+    if (i % 5 == 0) {
+      filter.accept = [](const Collider &collider) {
+        return collider.index() % 2 == 0;
+      };
+    }
+    const bool is_blocked = world.raycast_any(ray, filter);
+    blocked_count += is_blocked;
+    wrong_count += is_blocked != world.raycast(ray, filter).has_value();
+  }
+  CHECK(wrong_count == 0);
+  CHECK(blocked_count > 500);
+  CHECK(blocked_count < 3500);
+}
+
+TEST_CASE("Debug lines can be limited to a region and to categories")
+{
+  World world;
+  const auto hills = [](f32 x, f32 z) {
+    return std::sin(x) * std::cos(z);
+  };
+  const Shape ground = grid_mesh(40, 80, hills);
+  Array<f32> heights;
+  for (i32 i = 0; i < 41 * 41; i++) {
+    heights.push_back(hills(f32(i % 41), f32(i / 41)));
+  }
+  const Shape field = valid(Shape::height_field({.columns = 41, .rows = 41, .heights = heights, .scale = {2, 1, 2}}));
+  const Transform poses[] = {
+    {{3, 0, 1}, Quat::axis_angle({1, 2, 3}, 0.7f)},
+    {{-4, 1, 2}, Quat::axis_angle({0, 1, 0}, 2)}};
+  const Shape *const surfaces[] = {&ground, &field};
+  for (i32 i = 0; i < 2; i++) {
+    world.create_static(ColliderOptions(*surfaces[i], {}, {.category = 2}), poses[i]);
+  }
+  const Body near_ball = world.create_body({.position = {0, 3, 0}}, Shape::sphere(0.5f));
+  world.create_body({.position = {30, 3, 0}}, Shape::sphere(0.5f));
+  const std::size_t lines_per_ball = 3 * 24;
+  CHECK(world.debug_lines({.mask = 1}).size() == 2 * lines_per_ball);
+  CHECK(world.debug_lines({.mask = 4}).empty());
+
+  const Aabb region{{-5, -2, -5}, {5, 4, 5}};
+  CHECK(world.debug_lines({.region = region, .mask = 1}).size() == lines_per_ball);
+  CHECK(world.debug_lines({.region = Aabb{{-5, 20, -5}, {5, 24, 5}}, .mask = 1}).empty());
+
+  // Every triangle that touches the region, and no other.
+  std::size_t expected_count = 0;
+  for (i32 i = 0; i < 2; i++) {
+    for (i32 k = 0; k < surfaces[i]->triangle_count(); k++) {
+      Vec3 corners[3];
+      surfaces[i]->triangle(k, corners);
+      Aabb bounds;
+      for (const Vec3 corner : corners) {
+        bounds.add(poses[i] * corner);
+      }
+      expected_count += bounds.overlaps(region) ? 3 : 0;
+    }
+  }
+  const std::size_t surface_lines = world.debug_lines({.region = region, .mask = 2}).size();
+  CHECK(surface_lines == expected_count);
+  CHECK(surface_lines > 0);
+  CHECK(surface_lines < world.debug_lines({.mask = 2}).size() / 10);
+
+  // A region without an end in some directions.
+  const Aabb endless{{-FLT_MAX, -FLT_MAX, -FLT_MAX}, {FLT_MAX, FLT_MAX, FLT_MAX}};
+  CHECK(world.debug_lines({.region = endless}).size() == world.debug_lines().size());
+
+  const Body far_ball = world.create_body({.position = {100, 3, 0}}, Shape::sphere(0.5f));
+  world.create_joint(DistanceJointOptions{.a = near_ball, .b = far_ball});
+  const DebugOptions only_joints{.shapes = false, .contacts = false, .region = region};
+  CHECK(world.debug_lines(only_joints).size() == 3);
+  DebugOptions elsewhere = only_joints;
+  elsewhere.region = Aabb{{0, 10, 0}, {100, 20, 5}};
+  CHECK(world.debug_lines(elsewhere).empty());
+}
+
+TEST_CASE("Debug lines show the contacts of a region and of categories")
+{
+  World world;
+  add_ground(world);
+  for (const f32 x : {0.0f, 20.0f}) {
+    world.create_body({.position = {x, 0.5f, 0}}, {Shape::sphere(0.5f), {}, {.category = 2}});
+  }
+  simulate(world, 0.1f);
+  const Aabb region{{-1, -1, -1}, {1, 1, 1}};
+  CHECK(world.debug_lines({.shapes = false}).size() == 2);
+  CHECK(world.debug_lines({.shapes = false, .region = region}).size() == 1);
+  CHECK(world.debug_lines({.shapes = false, .mask = 2}).size() == 2);
+  CHECK(world.debug_lines({.shapes = false, .mask = 4}).empty());
+}
+
+TEST_CASE("This processor can run the library")
+{
+  CHECK(is_cpu_supported());
+}
+
 TEST_CASE("Overlap queries accept shapes, points and boxes")
 {
   World world;
@@ -45,6 +169,12 @@ TEST_CASE("Overlap queries accept shapes, points and boxes")
   CHECK(world.overlap(Shape::sphere(1.2f), {{1, 0.5f, 0}, {}}).size() == 3);
   CHECK(world.overlap(Vec3{2, 0.5f, 0}).size() == 1);
   CHECK(world.overlap(Aabb{{-1, 0.2f, -1}, {2.2f, 1, 1}}).size() == 2);
+
+  // Often enough for the tree to prepare itself for queries.
+  const Aabb everywhere{Vec3::splat(-FLT_MAX), Vec3::splat(FLT_MAX)};
+  for (i32 i = 0; i < 100; i++) {
+    REQUIRE(world.overlap(everywhere).size() == 6);
+  }
 }
 
 TEST_CASE("Shape casts stop at the first collider in their way")

@@ -46,6 +46,11 @@ struct DebugOptions {
   bool contacts = true;
   bool joints = true;
   bool centers_of_mass = false;
+  /// Draws only what touches this box: colliders and joints by their bounds, and meshes and height fields by the bounds
+  /// of each triangle.
+  std::optional<Aabb> region{};
+  /// Categories of the colliders to draw. A contact is drawn when one of its colliders is.
+  u32 mask = 0xFFFFFFFFu;
 };
 
 } // namespace tumble

@@ -92,7 +92,7 @@ void WideTree::query(const Aabb &box, Visit &&visit) const
       (Float8::load(node.lo[2]) <= box_hi.z);
     const Float8 above = (Float8::load(node.hi[0]) >= box_lo.x) & (Float8::load(node.hi[1]) >= box_lo.y) &
       (Float8::load(node.hi[2]) >= box_lo.z);
-    // The bounds of missing children are inside out, so they overlap nothing.
+    // The bounds of missing children are not numbers, so they overlap nothing.
     for (u32 lanes = u32(move_mask(below & above)); lanes != 0; lanes &= lanes - 1) {
       const i32 child = node.child[std::countr_zero(lanes)];
       if (child >= 0) {

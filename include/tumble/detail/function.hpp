@@ -1,6 +1,7 @@
 #pragma once
 
 #include <tumble/detail/contract.hpp>
+#include <tumble/memory.hpp>
 #include <concepts>
 #include <memory>
 #include <type_traits>
@@ -23,7 +24,7 @@ public:
     requires(!std::same_as<std::remove_cvref_t<F>, Function>) &&
               std::is_invocable_r_v<R, const std::decay_t<F> &, Arguments...>
   Function(F &&callable)
-      : target_(std::make_shared<std::decay_t<F>>(std::forward<F>(callable))), invoke_(&invoke<std::decay_t<F>>)
+      : target_(detail::make_shared<std::decay_t<F>>(std::forward<F>(callable))), invoke_(&invoke<std::decay_t<F>>)
   {
   }
 

@@ -101,6 +101,8 @@ public:
 
   /// The first hit along the ray.
   std::optional<RayHit> raycast(const Ray &ray, const QueryFilter &filter = {}) const;
+  /// Whether anything is in the way, for example of a line of sight. Faster than looking for the first hit.
+  bool raycast_any(const Ray &ray, const QueryFilter &filter = {}) const;
   /// Every hit along the ray, nearest first.
   Array<RayHit> raycast_all(const Ray &ray, const QueryFilter &filter = {}) const;
   /// Sweeps a convex shape along `motion` and returns the first hit. Objects that already overlap are hit at fraction

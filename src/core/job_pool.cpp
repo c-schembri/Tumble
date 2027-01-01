@@ -29,7 +29,8 @@ JobPool::JobPool(i32 threads)
     return;
   }
 
-  slots_ = std::make_unique<Slot[]>(std::size_t(threads));
+  // Slots can't be moved, which assigning would require.
+  Array<Slot>(std::size_t(threads)).swap(slots_);
   workers_.reserve(std::size_t(threads - 1));
   for (i32 i = 1; i < threads; i++) {
     workers_.emplace_back([this, i] {

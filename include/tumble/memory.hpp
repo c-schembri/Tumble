@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
+#include <utility>
 #include <vector>
 
 namespace tumble {
@@ -13,8 +15,9 @@ struct MemoryHooks {
   void *user = nullptr;
 };
 
-/// Routes the storage of every Array, which holds all geometry and simulation data, through `hooks`. Call it before
-/// creating any shape or world; pass {} to go back to the defaults. Running out of memory ends the program.
+/// Routes all memory of Tumble through `hooks`, except the little that starting a thread takes. Call it before creating
+/// any shape or world; pass {} to go back to the defaults. Running out of memory is a broken contract, so it ends the
+/// program. See set_contract_handler().
 void set_memory_hooks(const MemoryHooks &hooks);
 
 namespace detail {
@@ -47,6 +50,26 @@ struct HookAllocator {
   bool operator==(const HookAllocator<U> &) const noexcept
   {
     return true;
+  }
+};
+
+/// Like std::make_shared(), but with memory from the hooks.
+template <class T, class... Arguments>
+std::shared_ptr<T> make_shared(Arguments &&...arguments)
+{
+  return std::allocate_shared<T>(HookAllocator<T>(), std::forward<Arguments>(arguments)...);
+}
+
+/// Base of classes whose `new` takes memory from the hooks.
+struct HookAllocated {
+  static void *operator new(std::size_t bytes)
+  {
+    return allocate(bytes);
+  }
+
+  static void operator delete(void *memory, std::size_t bytes) noexcept
+  {
+    release(memory, bytes);
   }
 };
 

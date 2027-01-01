@@ -131,7 +131,7 @@ Result<std::shared_ptr<detail::HeightFieldData>> build_height_field(const Height
     return std::unexpected(make_error_code(ShapeError::bad_scale));
   }
 
-  auto field = std::make_shared<detail::HeightFieldData>();
+  auto field = detail::make_shared<detail::HeightFieldData>();
   field->columns = options.columns;
   field->rows = options.rows;
   field->raycast_side = options.raycast_side;

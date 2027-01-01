@@ -36,6 +36,18 @@ std::optional<RayHit> World::raycast(const Ray &ray, const QueryFilter &filter) 
   return nearest;
 }
 
+bool World::raycast_any(const Ray &ray, const QueryFilter &filter) const
+{
+  bool is_hit = false;
+  const auto visit = [&](i32 index, f32 limit) {
+    const ColliderRecord &collider = impl_->colliders[index];
+    is_hit = collider.shape.raycast(ray, collider.world_pose).has_value() && impl_->accepts(index, filter);
+    return is_hit ? -1.0f : limit;
+  };
+  impl_->raycast_trees(ray.origin, ray.direction, {}, ray.max_fraction, visit);
+  return is_hit;
+}
+
 Array<RayHit> World::raycast_all(const Ray &ray, const QueryFilter &filter) const
 {
   Array<RayHit> hits;

@@ -41,6 +41,7 @@ public:
 
   /// How far along the ray the first hit is.
   f32 raycast(Vec3 from, Vec3 to) const;
+  bool is_blocked(Vec3 from, Vec3 to) const;
 
   void add_character(Vec3 position);
   Vec3 character_position(std::size_t index) const;

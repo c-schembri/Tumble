@@ -28,7 +28,7 @@ enum class BodyPlacement : u8 {
 
 /// The state of a World. Bodies, colliders, contacts and joints are named by their index here; what the methods take as
 /// an index must be alive.
-struct WorldImpl {
+struct WorldImpl : detail::HookAllocated {
   explicit WorldImpl(const WorldOptions &world_options);
 
   WorldOptions options;

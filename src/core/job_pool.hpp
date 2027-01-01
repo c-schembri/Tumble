@@ -1,11 +1,11 @@
 #pragma once
 
+#include <tumble/memory.hpp>
 #include <tumble/types.hpp>
 #include <atomic>
 #include <memory>
 #include <thread>
 #include <type_traits>
-#include <vector>
 
 namespace tumble {
 
@@ -86,10 +86,10 @@ private:
 
   alignas(64) Loop loop_;
   alignas(64) std::atomic<i32> pending_chunks_{0};
-  std::unique_ptr<Slot[]> slots_;
+  Array<Slot> slots_;
   u32 epoch_ = 0;
   std::atomic<bool> quit_{false};
-  std::vector<std::thread> workers_;
+  Array<std::thread> workers_;
 };
 
 } // namespace tumble

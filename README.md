@@ -6,7 +6,7 @@ tells you exactly which bodies moved.
 
 On one core of a Ryzen 9 9900X, a zone with 500 players, 2,000 props and 4,000 obstacles takes 2.0 ms per step, where
 Jolt Physics takes 3.7 ms and ReactPhysics3D 15 ms. Moving 500 characters over it takes 0.37 ms, or 0.04 ms on 12 threads,
-and a line of sight check 0.27 microseconds. [docs/RESULTS.md](docs/RESULTS.md) has all measurements, also those that
+and a line of sight check 0.18 microseconds. [docs/RESULTS.md](docs/RESULTS.md) has all measurements, also those that
 Tumble loses.
 
 ```cpp
@@ -79,9 +79,27 @@ body.set_motion(motion);
 `Events::bodies_moved` holds only bodies that were awake. `Events::bodies_fell_asleep` tells which poses are final.
 
 Two worlds that are built and stepped alike stay bit-identical, whatever the number of threads, the operating system
-(Windows, Linux), the compiler (Clang, GCC, MSVC) and with or without AVX2. If your own code computes what goes into the
-world, compile that with `-ffp-contract=off` too, and avoid `std::sin()` and its like, which differ between standard
-libraries. Call `step()` with the same time every time.
+(Windows, Linux) and the compiler (Clang, GCC, MSVC). Both must be built with the same `TUMBLE_AVX2` setting, because
+processors without FMA round differently. If your own code computes what goes into the world, compile that with
+`-ffp-contract=off` too, and avoid `std::sin()` and its like, which differ between standard libraries. Call `step()` with
+the same time every time.
+
+## Drawing
+
+Games draw more often than they step. Keep the poses of the last two steps and blend them:
+
+```cpp
+draw(crate_model, lerp(previous_pose, body.transform(), time_since_step / time_step));
+```
+
+`World::debug_lines()` shows what the simulation sees. In a large world, ask only for what is close:
+
+```cpp
+const Aabb region{player.position - Vec3::splat(20), player.position + Vec3::splat(20)};
+for (const DebugLine &line : world.debug_lines({.region = region, .mask = obstacle_category})) {
+  draw_line(line.a, line.b, line.color);
+}
+```
 
 ## Threads
 
@@ -95,7 +113,7 @@ Shapes: sphere, capsule, box, convex hull (also cylinder and cone), triangle mes
 Joints: fixed, ball with cone and twist limits, hinge, slider and distance, with limits, motors and springs.
 Static, kinematic and dynamic bodies, compound bodies, triggers, filters, axis locks, sleeping, continuous collision.
 Character movement with stairs, slopes and moving ground.
-Queries: ray casts, shape casts, overlaps, points, distances, contact points. They are const and may run on many threads
+Queries: ray casts, lines of sight, shape casts, overlaps, points, distances, contact points. They are const and may run on many threads
 at once. Contact, trigger, hit and movement events. Debug lines.
 
 ## Errors
@@ -114,7 +132,26 @@ world.create_body({}, *hull);
 ```
 
 Mistakes in the calling code, such as using the handle of a destroyed body, a negative radius or changing a world during
-`step()`, print a message that names the mistake and abort.
+`step()`, print a message that names the mistake and abort. So does running out of memory. A game without a console can
+take the message itself:
+
+```cpp
+set_contract_handler([](const char *reason, std::source_location location) {
+  write_crash_report(reason, location.file_name(), location.line());
+});
+```
+
+The program still aborts when the handler returns.
+
+With `TUMBLE_AVX2` on, Tumble needs a processor with AVX2 and FMA. Older ones and some cheap ones lack them, and the
+program would crash there without a reason. Check first in programs that you give to others:
+
+```cpp
+if (!is_cpu_supported()) {
+  show_message("This game needs a processor with AVX2.");
+  return 1;
+}
+```
 
 ## Building
 
@@ -129,12 +166,22 @@ ctest --preset release
 `CMakePresets.json` also has presets for clang-cl (`windows-clang`), a build without AVX2 (`windows-scalar`),
 AddressSanitizer (`asan`) and Linux. Tests use doctest, which CMake downloads.
 
-To use Tumble from another CMake project, add it with `add_subdirectory()`, or install it and call
-`find_package(tumble)`. Then link `tumble::tumble`.
+To use Tumble from another CMake project, fetch a release and link it:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(tumble GIT_REPOSITORY https://github.com/c-schembri/Tumble.git GIT_TAG v0.3.0)
+FetchContent_MakeAvailable(tumble)
+target_link_libraries(game PRIVATE tumble::tumble)
+```
+
+`add_subdirectory()` works as well, and so does installing it and calling `find_package(tumble)`. As part of another
+project, Tumble leaves the build type alone and adds no install rules. Choose an optimized build type there.
 
 | Option | Default | |
 |---|---|---|
 | `TUMBLE_AVX2` | ON | Compile for AVX2 and FMA. Turn off for older or non-x86 processors |
+| `TUMBLE_INSTALL` | ON, or OFF inside another project | Install rules |
 | `TUMBLE_BUILD_TESTS` | OFF | Correctness tests |
 | `TUMBLE_BUILD_BENCHMARKS` | OFF | `tumble_bench` and `tumble_accuracy` |
 | `TUMBLE_BUILD_EXAMPLES` | OFF | Examples |

@@ -58,7 +58,7 @@ void WorldImpl::create_contact(i32 collider_a, i32 collider_b)
   contact.on_surface = !b.shape.is_convex();
   if (contact.on_surface && !contact.sensor) {
     contact.manifold_slots = manifold_limit;
-    contact.more_manifolds = std::make_unique<Manifold[]>(manifold_limit - 1);
+    contact.more_manifolds = std::make_unique<MoreManifolds>();
   }
   contact.combine_materials(a.material, b.material);
 

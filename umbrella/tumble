@@ -3,6 +3,8 @@
 
 #include <tumble/body.hpp>
 #include <tumble/character.hpp>
+#include <tumble/contract.hpp>
+#include <tumble/cpu.hpp>
 #include <tumble/events.hpp>
 #include <tumble/joint.hpp>
 #include <tumble/math.hpp>

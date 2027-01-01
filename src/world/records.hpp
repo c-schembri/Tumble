@@ -237,6 +237,10 @@ struct Manifold {
   ManifoldPoint points[4];
 };
 
+struct MoreManifolds : detail::HookAllocated {
+  Manifold items[manifold_limit - 1];
+};
+
 struct ContactRecord : BodyPair {
   i32 collider_a = -1;
   i32 collider_b = -1;
@@ -265,17 +269,17 @@ struct ContactRecord : BodyPair {
   Quat rotation_a{};
   Quat rotation_b{};
   // Only surfaces need more than one manifold.
-  std::unique_ptr<Manifold[]> more_manifolds;
+  std::unique_ptr<MoreManifolds> more_manifolds;
   Manifold first_manifold;
 
   Manifold &manifold(i32 slot)
   {
-    return slot == 0 ? first_manifold : more_manifolds[slot - 1];
+    return slot == 0 ? first_manifold : more_manifolds->items[slot - 1];
   }
 
   const Manifold &manifold(i32 slot) const
   {
-    return slot == 0 ? first_manifold : more_manifolds[slot - 1];
+    return slot == 0 ? first_manifold : more_manifolds->items[slot - 1];
   }
 
   void combine_materials(const Material &a, const Material &b)

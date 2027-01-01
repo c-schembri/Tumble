@@ -77,3 +77,26 @@ tumble_contract_test(flat_box "the half extents of a box must be positive and fi
 tumble_contract_test(negative_mass "a mass must be positive and finite")
 tumble_contract_test(contact_of_surface "for_each_contact.. needs a convex shape")
 tumble_contract_test(nan_step "a step must take a finite time that is not negative")
+tumble_contract_test(out_of_memory "out of memory")
+tumble_contract_test(default_handler "an empty or destroyed Body handle was used")
+tumble_contract_test(failing_handler "an empty or destroyed Body handle was used")
+
+# What these print in place of the default message.
+tumble_contract_test(handler "")
+tumble_contract_test(out_of_memory_handler "")
+tumble_contract_test(memory_hooks "")
+set_tests_properties(tumble_contract_handler PROPERTIES
+  PASS_REGULAR_EXPRESSION "handled: an empty or destroyed Body handle was used, [^\n]+:[1-9][0-9]*[\r\n]+aborted")
+set_tests_properties(tumble_contract_out_of_memory_handler PROPERTIES
+  PASS_REGULAR_EXPRESSION "handled: out of memory, [^\n]+:[1-9][0-9]*[\r\n]+aborted")
+set_tests_properties(tumble_contract_memory_hooks PROPERTIES
+  PASS_REGULAR_EXPRESSION "all memory came from the hooks"
+  FAIL_REGULAR_EXPRESSION "allocated without the hooks")
+
+# Configures a project that contains Tumble.
+add_test(NAME tumble_subproject COMMAND "${CMAKE_COMMAND}" --fresh
+  -S "${CMAKE_CURRENT_SOURCE_DIR}/subproject" -B "${CMAKE_CURRENT_BINARY_DIR}/subproject"
+  -G "${CMAKE_GENERATOR}" -A "${CMAKE_GENERATOR_PLATFORM}" -T "${CMAKE_GENERATOR_TOOLSET}"
+  "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}" "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+  "-DTUMBLE_SOURCE=${PROJECT_SOURCE_DIR}")
+set_tests_properties(tumble_subproject PROPERTIES TIMEOUT 120)

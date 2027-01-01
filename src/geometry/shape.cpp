@@ -153,7 +153,7 @@ Result<Shape> Shape::mesh(std::span<const Vec3> vertices, std::span<const u32> i
     return std::unexpected(make_error_code(ShapeError::index_out_of_range));
   }
 
-  auto mesh = std::make_shared<detail::MeshData>();
+  auto mesh = detail::make_shared<detail::MeshData>();
   mesh->options = options;
   mesh->vertices.assign(vertices.begin(), vertices.end());
   for (std::size_t i = 0; i < indices.size(); i += 3) {
@@ -251,7 +251,7 @@ Result<Shape> Shape::scaled_round(Vec3 scale) const
 
 Result<Shape> Shape::scaled_hull(Vec3 scale) const
 {
-  auto hull = std::make_shared<detail::HullData>(*hull_);
+  auto hull = detail::make_shared<detail::HullData>(*hull_);
   for (i32 axis = 0; axis < 3; axis++) {
     for (f32 &coordinate : hull->vertices[axis]) {
       coordinate *= scale[axis];
@@ -277,7 +277,7 @@ Result<Shape> Shape::scaled_hull(Vec3 scale) const
 
 Result<Shape> Shape::scaled_mesh(Vec3 scale) const
 {
-  auto mesh = std::make_shared<detail::MeshData>(*mesh_);
+  auto mesh = detail::make_shared<detail::MeshData>(*mesh_);
   for (Vec3 &vertex : mesh->vertices) {
     vertex = mul(vertex, scale);
   }

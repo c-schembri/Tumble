@@ -169,6 +169,12 @@ public:
     return hit ? hit->fraction : 1;
   }
 
+  /// Whether anything is between two points.
+  bool is_blocked(Vec3 from, Vec3 to) const
+  {
+    return world.raycast_any(Ray::between(from, to));
+  }
+
   bool overlaps(Body a, Body b) const
   {
     return world.overlaps(a, b);

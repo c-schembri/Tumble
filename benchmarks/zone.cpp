@@ -171,25 +171,54 @@ void run_characters(Harness &harness)
   harness.report(benchmark, timing);
 }
 
+std::vector<std::pair<Vec3, Vec3>> lines_of_sight()
+{
+  Random random;
+  std::vector<std::pair<Vec3, Vec3>> lines;
+  for (i32 i = 0; i < 1000; i++) {
+    const Vec3 from = place_on_terrain(random, 1.7f);
+    const f32 angle = random.between(0, 6.28f);
+    lines.push_back({from, from + Vec3{40 * std::cos(angle), random.between(-1, 1), 40 * std::sin(angle)}});
+  }
+  return lines;
+}
+
 void run_line_of_sight(Harness &harness)
 {
-  run_all(harness, {"zone", "line of sight over 40 m", nanoseconds}, [](auto &engine) {
-    add_scenery(engine);
-    engine.step();
-    Random random;
-    std::vector<std::pair<Vec3, Vec3>> lines;
-    for (i32 i = 0; i < 1000; i++) {
-      const Vec3 from = place_on_terrain(random, 1.7f);
-      const f32 angle = random.between(0, 6.28f);
-      lines.push_back({from, from + Vec3{40 * std::cos(angle), random.between(-1, 1), 40 * std::sin(angle)}});
-    }
-    f32 total = 0;
-    const f64 time = time_per_call(i32(lines.size()), [&](i32 i) {
-      total += engine.raycast(lines[i].first, lines[i].second);
+  const auto lines = lines_of_sight();
+  const auto run = [&](const char *name, auto look) {
+    run_all(harness, {"zone", name, nanoseconds}, [&](auto &engine) {
+      add_scenery(engine);
+      engine.step();
+      f32 total = 0;
+      const f64 time = time_per_call(i32(lines.size()), [&](i32 i) {
+        total += f32(look(engine, lines[i].first, lines[i].second));
+      });
+      sink = total;
+      return time;
     });
-    sink = total;
-    return time;
+  };
+  run("first hit along 40 m", [](auto &engine, Vec3 from, Vec3 to) {
+    return engine.raycast(from, to);
   });
+  run("line of sight over 40 m", [](auto &engine, Vec3 from, Vec3 to) {
+    return engine.is_blocked(from, to);
+  });
+}
+
+void run_debug_lines(Harness &harness)
+{
+  const auto run = [&](const char *name, const DebugOptions &options) {
+    run_tumble(harness, {"zone", name, microseconds}, [&](TumbleEngine &engine) {
+      add_scenery(engine);
+      engine.step();
+      return time_per_call(3, [&](i32) {
+        sink = f32(engine.world.debug_lines(options).size());
+      });
+    });
+  };
+  run("debug lines of the whole zone", {});
+  run("debug lines within 20 m", {.region = Aabb{{-20, -20, -20}, {20, 20, 20}}});
 }
 
 void run_streaming(Harness &harness)
@@ -246,6 +275,7 @@ void run_zone(Harness &harness)
   run_whole_step(harness);
   run_characters(harness);
   run_line_of_sight(harness);
+  run_debug_lines(harness);
   run_streaming(harness);
   run_instances(harness);
 }

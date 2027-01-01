@@ -2,6 +2,7 @@
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -305,6 +306,14 @@ f32 JoltEngine::raycast(Vec3 from, Vec3 to) const
   JPH::RayCastResult hit;
   system_.GetNarrowPhaseQueryNoLock().CastRay(JPH::RRayCast(convert(from), convert(to - from)), hit);
   return std::min(hit.mFraction, 1.0f);
+}
+
+bool JoltEngine::is_blocked(Vec3 from, Vec3 to) const
+{
+  JPH::AnyHitCollisionCollector<JPH::CastRayCollector> collector;
+  const JPH::RRayCast ray(convert(from), convert(to - from));
+  system_.GetNarrowPhaseQueryNoLock().CastRay(ray, {}, collector);
+  return collector.HadHit();
 }
 
 // The size and abilities of CharacterOptions.

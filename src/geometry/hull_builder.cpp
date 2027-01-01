@@ -385,8 +385,10 @@ Array<i32> HullBuilder::triangles_by_area() const
       order.push_back(i);
     }
   }
-  std::stable_sort(order.begin(), order.end(), [&](i32 a, i32 b) {
-    return squared_area(a) > squared_area(b);
+  std::sort(order.begin(), order.end(), [&](i32 a, i32 b) {
+    const f64 area_a = squared_area(a);
+    const f64 area_b = squared_area(b);
+    return area_a > area_b || (area_a == area_b && a < b);
   });
   return order;
 }
@@ -474,7 +476,7 @@ std::shared_ptr<detail::HullData> HullBuilder::extract()
     }
   }
 
-  const auto hull = std::make_shared<detail::HullData>();
+  const auto hull = detail::make_shared<detail::HullData>();
   const Vec3 center = box_.center();
   Array<i32> new_index(points_.size(), -1);
   hull->face_start.push_back(0);

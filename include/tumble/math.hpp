@@ -272,6 +272,21 @@ inline Quat normalize(Quat q)
   return {q.x * s, q.y * s, q.z * s, q.w * s};
 }
 
+/// Blends two orientations along the shortest way. Not at a perfectly even speed, but the difference is invisible for
+/// orientations as close as those of two steps.
+inline Quat lerp(Quat a, Quat b, f32 t)
+{
+  // q and -q are the same rotation. Take the one that is closer to a.
+  const f32 cosine = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+  const f32 sign = cosine < 0 ? -1.0f : 1.0f;
+  return normalize(
+    Quat{
+      a.x + (b.x * sign - a.x) * t,
+      a.y + (b.y * sign - a.y) * t,
+      a.z + (b.z * sign - a.z) * t,
+      a.w + (b.w * sign - a.w) * t});
+}
+
 /// A 3 x 3 matrix stored by columns.
 struct Mat3 {
   Vec3 c0{1, 0, 0};
@@ -358,6 +373,12 @@ struct Transform {
   Vec3 position;
   Quat rotation;
 };
+
+/// The pose between `a` at t = 0 and `b` at t = 1, for example to draw a body between two steps.
+inline Transform lerp(const Transform &a, const Transform &b, f32 t)
+{
+  return {lerp(a.position, b.position, t), lerp(a.rotation, b.rotation, t)};
+}
 
 /// Maps a point from local to outer coordinates.
 constexpr Vec3 operator*(const Transform &t, Vec3 p)

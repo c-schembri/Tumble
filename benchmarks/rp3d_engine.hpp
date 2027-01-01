@@ -185,6 +185,24 @@ public:
     return closest.fraction;
   }
 
+  bool is_blocked(Vec3 from, Vec3 to)
+  {
+    struct Any : rp3d::RaycastCallback {
+      bool is_hit = false;
+
+      rp3d::decimal notifyRaycastHit(const rp3d::RaycastInfo &) override
+      {
+        is_hit = true;
+        // Stops the query.
+        return 0;
+      }
+    };
+
+    Any any;
+    world_->raycast(rp3d::Ray(convert(from), convert(to)), &any);
+    return any.is_hit;
+  }
+
   bool overlaps(Body a, Body b)
   {
     return world_->testOverlap(a, b);

@@ -1,5 +1,6 @@
 #include "geometry/hull.hpp"
 #include "geometry/primitives.hpp"
+#include "geometry/surface.hpp"
 #include "world/world_impl.hpp"
 
 namespace tumble {
@@ -77,15 +78,37 @@ public:
     }
   }
 
+  void triangle(const Vec3 corners[3])
+  {
+    line(corners[0], corners[1]);
+    line(corners[1], corners[2]);
+    line(corners[2], corners[0]);
+  }
+
   void triangles(const Shape &surface)
   {
     for (i32 i = 0; i < surface.triangle_count(); i++) {
       Vec3 corners[3];
       surface.triangle(i, corners);
-      line(corners[0], corners[1]);
-      line(corners[1], corners[2]);
-      line(corners[2], corners[0]);
+      triangle(corners);
     }
+  }
+
+  // Only the triangles whose bounds touch `region`, which is in world space and must be finite.
+  void triangles_in(const Shape &surface, const Aabb &region)
+  {
+    const Transform to_surface{inverse_transform(space_, {}), conjugate(space_.rotation)};
+    const Aabb local_region = transform_box(to_surface, region);
+    // Rounding must not lose a triangle here. The exact test follows in world space.
+    const Aabb search_box = local_region.expanded(
+      1e-5f * (length(to_surface.position) + length(region.hi - region.lo)));
+    for_each_triangle(surface, search_box, [&](i32, const Vec3 corners[3], EdgeFlags) {
+      const Vec3 world_corners[3] = {space_ * corners[0], space_ * corners[1], space_ * corners[2]};
+      if (triangle_bounds(world_corners).overlaps(region)) {
+        triangle(corners);
+      }
+      return true;
+    });
   }
 
   void shape(const Shape &shape)
@@ -142,30 +165,75 @@ u32 color_of(const ColliderRecord &collider, const BodyRecord &body)
   return body.state ? awake_color : asleep_color;
 }
 
+// The colliders to draw, in the order of their indices.
+Array<i32> selected_colliders(const WorldImpl &world, const DebugOptions &options)
+{
+  Array<i32> selected;
+  const auto add = [&](i32 index) {
+    const ColliderRecord &collider = world.colliders[index];
+    const bool is_in_region = !options.region || collider.bounds.overlaps(*options.region);
+    if (is_in_region && (collider.filter.category & options.mask) != 0) {
+      selected.push_back(index);
+    }
+    return true;
+  };
+
+  if (options.region) {
+    world.query_trees(*options.region, add);
+    std::sort(selected.begin(), selected.end());
+    return selected;
+  }
+  for (std::size_t i = 0; i < world.colliders.size(); i++) {
+    const bool is_in_tree = world.colliders[i].alive && world.colliders[i].leaf >= 0;
+    if (is_in_tree) {
+      add(i32(i));
+    }
+  }
+  return selected;
+}
+
 } // namespace
 
 Array<DebugLine> World::debug_lines(const DebugOptions &options) const
 {
+  const auto is_in_region = [&](const Aabb &box) {
+    return !options.region || options.region->overlaps(box);
+  };
+
   Array<DebugLine> lines;
-  for (const ColliderRecord &collider : impl_->colliders) {
-    const bool is_in_tree = collider.alive && collider.leaf >= 0;
-    if (!is_in_tree) {
-      continue;
-    }
-    if (options.bounds) {
-      LinePainter(lines, {}, bounds_color).box(collider.bounds);
-    }
-    if (options.shapes) {
-      const u32 color = color_of(collider, impl_->bodies[collider.body]);
-      LinePainter(lines, collider.world_pose, color).shape(collider.shape);
+  if (options.shapes || options.bounds) {
+    for (const i32 index : selected_colliders(*impl_, options)) {
+      const ColliderRecord &collider = impl_->colliders[index];
+      if (options.bounds) {
+        LinePainter(lines, {}, bounds_color).box(collider.bounds);
+      }
+      if (options.shapes) {
+        LinePainter painter(lines, collider.world_pose, color_of(collider, impl_->bodies[collider.body]));
+        if (options.region && !collider.shape.is_convex()) {
+          // The region may be endless, the bounds are not.
+          const Aabb &bounds = collider.bounds;
+          painter.triangles_in(
+            collider.shape,
+            {max(options.region->lo, bounds.lo), min(options.region->hi, bounds.hi)});
+        } else {
+          painter.shape(collider.shape);
+        }
+      }
     }
   }
 
   if (options.contacts) {
     for_each_contact([&](const ContactInfo &contact) {
+      const u32 categories = contact.a.filter().category | contact.b.filter().category;
+      if ((categories & options.mask) == 0) {
+        return;
+      }
       for (const ContactManifold &manifold : contact.manifolds) {
         for (i32 i = 0; i < manifold.point_count; i++) {
           const Vec3 start = manifold.points[i].position;
+          if (!is_in_region({start, start})) {
+            continue;
+          }
           lines.push_back({start, start + manifold.normal * 0.2f, contact_color});
         }
       }
@@ -177,18 +245,30 @@ Array<DebugLine> World::debug_lines(const DebugOptions &options) const
       if (!joint.alive) {
         continue;
       }
+
       const WorldImpl::JointFrames frames = impl_->frames_of(joint);
-      lines.push_back({impl_->bodies[joint.body_a].center_of_mass, frames.a.position, joint_arm_color});
+      const Vec3 center_a = impl_->bodies[joint.body_a].center_of_mass;
+      const Vec3 center_b = joint.body_b >= 0 ? impl_->bodies[joint.body_b].center_of_mass : frames.b.position;
+      Aabb box;
+      for (const Vec3 point : {center_a, frames.a.position, frames.b.position, center_b}) {
+        box.add(point);
+      }
+      if (!is_in_region(box)) {
+        continue;
+      }
+
+      lines.push_back({center_a, frames.a.position, joint_arm_color});
       lines.push_back({frames.a.position, frames.b.position, joint_gap_color});
       if (joint.body_b >= 0) {
-        lines.push_back({frames.b.position, impl_->bodies[joint.body_b].center_of_mass, joint_arm_color});
+        lines.push_back({frames.b.position, center_b, joint_arm_color});
       }
     }
   }
 
   if (options.centers_of_mass) {
     for (const BodyRecord &body : impl_->bodies) {
-      if (!body.alive || !body.is_dynamic()) {
+      const bool is_drawn = body.alive && body.is_dynamic() && is_in_region({body.center_of_mass, body.center_of_mass});
+      if (!is_drawn) {
         continue;
       }
       // Red, green and blue for x, y and z.

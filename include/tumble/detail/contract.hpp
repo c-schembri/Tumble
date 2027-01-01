@@ -4,7 +4,7 @@
 
 namespace tumble::detail {
 
-/// Prints the broken contract to stderr and aborts.
+/// Passes the broken contract to the contract handler and aborts.
 [[noreturn]] void contract_failed(const char *reason, std::source_location location) noexcept;
 
 // Checks what only a mistake in the calling code can break. Input that may legitimately be bad returns a Result

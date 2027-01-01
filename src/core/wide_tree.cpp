@@ -1,4 +1,5 @@
 #include "core/wide_tree.hpp"
+#include <limits>
 
 namespace tumble {
 namespace {
@@ -8,6 +9,9 @@ f32 area(const TreeNode &node)
   const Vec3 size = node.hi - node.lo;
   return size.x * size.y + size.y * size.z + size.z * size.x;
 }
+
+// Overlaps nothing, not even an endless box: every comparison with it is false.
+constexpr Vec3 nowhere = Vec3::splat(std::numeric_limits<f32>::quiet_NaN());
 
 } // namespace
 
@@ -46,7 +50,7 @@ void WideTree::build(std::span<const TreeNode> binary, i32 root)
 
     for (i32 lane = 0; lane < 8; lane++) {
       const bool is_missing = lane >= count;
-      const Aabb box = is_missing ? Aabb{} : binary[std::size_t(children[lane])].box();
+      const Aabb box = is_missing ? Aabb{nowhere, nowhere} : binary[std::size_t(children[lane])].box();
       const i32 slot = current.wide * 8 + lane;
       i32 child = no_child;
       if (!is_missing && binary[std::size_t(children[lane])].is_leaf()) {
