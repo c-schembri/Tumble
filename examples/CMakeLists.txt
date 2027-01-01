@@ -1,0 +1,5 @@
+foreach(name IN ITEMS crate_and_door game_server)
+  add_executable(tumble_${name} ${name}.cpp)
+  tumble_configure_target(tumble_${name})
+  target_link_libraries(tumble_${name} PRIVATE tumble::tumble)
+endforeach()

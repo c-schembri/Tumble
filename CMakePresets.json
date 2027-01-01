@@ -1,0 +1,92 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "windows",
+      "displayName": "Windows x64 (Visual Studio 2022)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows",
+      "cacheVariables": {
+        "TUMBLE_BUILD_TESTS": "ON",
+        "TUMBLE_BUILD_BENCHMARKS": "ON",
+        "TUMBLE_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "windows-ci",
+      "displayName": "Windows correctness tests (no benchmarks)",
+      "inherits": "windows",
+      "binaryDir": "${sourceDir}/build/windows-ci",
+      "cacheVariables": {"TUMBLE_BUILD_BENCHMARKS": "OFF"}
+    },
+    {
+      "name": "windows-clang",
+      "displayName": "Windows x64 (clang-cl), the fastest build",
+      "inherits": "windows",
+      "toolset": "ClangCL",
+      "binaryDir": "${sourceDir}/build/windows-clang"
+    },
+    {
+      "name": "windows-scalar",
+      "displayName": "Windows correctness tests without AVX2",
+      "inherits": "windows-ci",
+      "binaryDir": "${sourceDir}/build/windows-scalar",
+      "cacheVariables": {"TUMBLE_AVX2": "OFF"}
+    },
+    {
+      "name": "asan",
+      "inherits": "windows-ci",
+      "binaryDir": "${sourceDir}/build/asan",
+      "cacheVariables": {"TUMBLE_ENABLE_ASAN": "ON"}
+    },
+    {
+      "name": "linux-debug",
+      "displayName": "Linux correctness tests",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "TUMBLE_BUILD_TESTS": "ON",
+        "TUMBLE_BUILD_BENCHMARKS": "OFF",
+        "TUMBLE_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "linux-release",
+      "inherits": "linux-debug",
+      "binaryDir": "${sourceDir}/build/linux-release",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}
+    },
+    {
+      "name": "linux-asan",
+      "inherits": "linux-debug",
+      "binaryDir": "${sourceDir}/build/linux-asan",
+      "cacheVariables": {"TUMBLE_ENABLE_ASAN": "ON"}
+    }
+  ],
+  "buildPresets": [
+    {"name": "debug", "configurePreset": "windows", "configuration": "Debug"},
+    {"name": "release", "configurePreset": "windows", "configuration": "Release"},
+    {"name": "ci-debug", "configurePreset": "windows-ci", "configuration": "Debug"},
+    {"name": "ci-release", "configurePreset": "windows-ci", "configuration": "Release"},
+    {"name": "clang-release", "configurePreset": "windows-clang", "configuration": "Release"},
+    {"name": "scalar", "configurePreset": "windows-scalar", "configuration": "Release"},
+    {"name": "asan", "configurePreset": "asan", "configuration": "Release"},
+    {"name": "linux-debug", "configurePreset": "linux-debug"},
+    {"name": "linux-release", "configurePreset": "linux-release"},
+    {"name": "linux-asan", "configurePreset": "linux-asan"}
+  ],
+  "testPresets": [
+    {"name": "debug", "configurePreset": "windows", "configuration": "Debug", "output": {"outputOnFailure": true}},
+    {"name": "release", "configurePreset": "windows", "configuration": "Release", "output": {"outputOnFailure": true}},
+    {"name": "ci-debug", "configurePreset": "windows-ci", "configuration": "Debug", "output": {"outputOnFailure": true}},
+    {"name": "ci-release", "configurePreset": "windows-ci", "configuration": "Release", "output": {"outputOnFailure": true}},
+    {"name": "clang-release", "configurePreset": "windows-clang", "configuration": "Release", "output": {"outputOnFailure": true}},
+    {"name": "scalar", "configurePreset": "windows-scalar", "configuration": "Release", "output": {"outputOnFailure": true}},
+    {"name": "asan", "configurePreset": "asan", "configuration": "Release", "output": {"outputOnFailure": true}},
+    {"name": "linux-debug", "configurePreset": "linux-debug", "output": {"outputOnFailure": true}},
+    {"name": "linux-release", "configurePreset": "linux-release", "output": {"outputOnFailure": true}},
+    {"name": "linux-asan", "configurePreset": "linux-asan", "output": {"outputOnFailure": true}}
+  ]
+}
